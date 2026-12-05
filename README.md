@@ -20,15 +20,15 @@ bunx github:Ank-red/template-bun#v1.0.0 my-project
 
 ## 2. 対話型ウィザードの選択項目案
 
-| ステップ | 質問項目 | 選択肢 | 反映内容 |
-| :---: | :--- | :--- | :--- |
-| **1** | **プロジェクト種別** | `Web App` / `Tauri Desktop App` / `Bun CLI & Library` / `Pure Rust Crate` | ディレクトリ構成・ビルド基盤・CI ワークフローを選択 |
-| **2** | **言語**（Rust 単体以外） | `TypeScript`（推奨） / `JavaScript` | `tsconfig.json` / `vite.config.ts` vs `.js` / `check` スクリプト構成を切替 |
-| **3** | **フロントエンド構成**（Web / Tauri 時） | `Svelte 5 (Vite SPA/MPA)` / `SvelteKit (adapter-static)` / `なし` | Svelte / Vite / SvelteKit 依存と `src/` 雛形を切替 |
-| **4** | **UI フレームワーク**（フロントあり時） | `BeerCSS + Material Dynamic Colors` / `なし` | `beercss` 依存・`app.d.ts` 型参照・基本レイアウトを切替 |
-| **5** | **Tauri オプション**（Tauri 時） | Updater 署名有効化 / `identifier`（例: `city.machibayashi.<name>`） / 対象 OS（Win+Linux） | `src-tauri/tauri.conf.json`, `Cargo.toml`, `.github/workflows/release.yml` 生成 |
-| **6** | **デプロイ・CI 構成** | `GitHub Actions CI` / `Cloudflare Pages (wrangler)` / `Tauri Release` | `.github/workflows/{ci,deploy,release}.yml` と `wrangler.toml` を必要分のみ生成 |
-| **7** | **メタ情報** | `appTitle`, `description`, 初期バージョン（既定 `1.0.0-pre.1`）, ライセンス（既定 `GPL-3.0-only`） | `package.json` / `Cargo.toml` / `README.md` へ一括埋め込み |
+| ステップ | 質問項目                                 | 選択肢                                                                                             | 反映内容                                                                        |
+| :------: | :--------------------------------------- | :------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
+|  **1**   | **プロジェクト種別**                     | `Web App` / `Tauri Desktop App` / `Bun CLI & Library` / `Pure Rust Crate`                          | ディレクトリ構成・ビルド基盤・CI ワークフローを選択                             |
+|  **2**   | **言語**（Rust 単体以外）                | `TypeScript`（推奨） / `JavaScript`                                                                | `tsconfig.json` / `vite.config.ts` vs `.js` / `check` スクリプト構成を切替      |
+|  **3**   | **フロントエンド構成**（Web / Tauri 時） | `Svelte 5 (Vite SPA/MPA)` / `SvelteKit (adapter-static)` / `なし`                                  | Svelte / Vite / SvelteKit 依存と `src/` 雛形を切替                              |
+|  **4**   | **UI フレームワーク**（フロントあり時）  | `BeerCSS + Material Dynamic Colors` / `なし`                                                       | `beercss` 依存・`app.d.ts` 型参照・基本レイアウトを切替                         |
+|  **5**   | **Tauri オプション**（Tauri 時）         | Updater 署名有効化 / `identifier`（例: `city.machibayashi.<name>`） / 対象 OS（Win+Linux）         | `src-tauri/tauri.conf.json`, `Cargo.toml`, `.github/workflows/release.yml` 生成 |
+|  **6**   | **デプロイ・CI 構成**                    | `GitHub Actions CI` / `Cloudflare Pages (wrangler)` / `Tauri Release`                              | `.github/workflows/{ci,deploy,release}.yml` と `wrangler.toml` を必要分のみ生成 |
+|  **7**   | **メタ情報**                             | `appTitle`, `description`, 初期バージョン（既定 `1.0.0-pre.1`）, ライセンス（既定 `GPL-3.0-only`） | `package.json` / `Cargo.toml` / `README.md` へ一括埋め込み                      |
 
 ---
 
