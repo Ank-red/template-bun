@@ -1,0 +1,192 @@
+import { describe, expect, test } from "bun:test";
+import { generateScaffoldFiles } from "../tools/generator.ts";
+import { buildDefaultOptions } from "../tools/prompt.ts";
+import type { GeneratedFile } from "../tools/types.ts";
+
+function getFile(files: readonly GeneratedFile[], relPath: string): string {
+  const hit = files.find((f) => f.path === relPath);
+  if (!hit) {
+    throw new Error(`期待したファイルが生成されていません: ${relPath}`);
+  }
+  return hit.content;
+}
+
+function assertAllJsonValid(files: readonly GeneratedFile[]): void {
+  for (const file of files) {
+    if (file.path.endsWith(".json")) {
+      expect(() => JSON.parse(file.content)).not.toThrow();
+    }
+  }
+}
+
+describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", () => {
+  test("web + svelte-vite + ts + beercss + cloudflare-pages", () => {
+    const opts = buildDefaultOptions("demo-web", {
+      projectType: "web",
+      language: "ts",
+      framework: "svelte-vite",
+      ui: "beercss",
+      webDeploy: "cloudflare-pages",
+    });
+    const files = generateScaffoldFiles(opts);
+    assertAllJsonValid(files);
+
+    const paths = files.map((f) => f.path);
+    expect(paths).toContain("vite.config.ts");
+    expect(paths).toContain("tsconfig.json");
+    expect(paths).toContain("wrangler.toml");
+    expect(paths).toContain(".github/workflows/deploy.yml");
+    expect(paths.some((p) => p.startsWith("src-tauri/"))).toBe(false);
+
+    const pkg = JSON.parse(getFile(files, "package.json")) as {
+      scripts: Record<string, string>;
+      dependencies: Record<string, string>;
+    };
+    expect(pkg.scripts.check).toContain("bun fmt");
+    expect(pkg.scripts["check:ci"]).toContain("bun fmt --check");
+    expect(pkg.scripts.tauri).toBeUndefined();
+    expect(pkg.dependencies.beercss).toBeDefined();
+
+    expect(getFile(files, "src/vite-env.d.ts")).toContain(
+      'import type {} from "beercss";',
+    );
+    expect(getFile(files, "AGENTS.md")).toContain("../docs/AGENTS.md");
+  });
+
+  test("web + sveltekit + ts + none + ci-only", () => {
+    const opts = buildDefaultOptions("demo-kit", {
+      projectType: "web",
+      language: "ts",
+      framework: "sveltekit",
+      ui: "none",
+      webDeploy: "ci-only",
+      useCommonDocs: false,
+    });
+    const files = generateScaffoldFiles(opts);
+    assertAllJsonValid(files);
+
+    const paths = files.map((f) => f.path);
+    expect(paths).toContain("svelte.config.js");
+    expect(paths).toContain(".github/workflows/ci.yml");
+    expect(paths).not.toContain("wrangler.toml");
+    expect(paths).not.toContain(".github/workflows/deploy.yml");
+    expect(getFile(files, "AGENTS.md")).not.toContain("../docs/AGENTS.md");
+  });
+
+  test("web + vanilla + js (checkJs 無効)", () => {
+    const opts = buildDefaultOptions("demo-vanilla", {
+      projectType: "web",
+      language: "js",
+      framework: "vanilla",
+      ui: "none",
+      webDeploy: "ci-only",
+      jsCheckJs: false,
+    });
+    const files = generateScaffoldFiles(opts);
+    assertAllJsonValid(files);
+
+    const paths = files.map((f) => f.path);
+    expect(paths).toContain("vite.config.js");
+    expect(paths).toContain("src/main.js");
+    expect(paths).not.toContain("tsconfig.json");
+
+    const pkg = JSON.parse(getFile(files, "package.json")) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts.check).toBe("bun fmt");
+    expect(pkg.scripts["check:ci"]).toBe("bun fmt --check");
+  });
+
+  test("tauri + sveltekit + ts + beercss + updater ON", () => {
+    const opts = buildDefaultOptions("demo-desktop", {
+      projectType: "tauri",
+      language: "ts",
+      framework: "sveltekit",
+      ui: "beercss",
+      tauriUpdater: true,
+    });
+    const files = generateScaffoldFiles(opts);
+    assertAllJsonValid(files);
+
+    const pkg = JSON.parse(getFile(files, "package.json")) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts.tauri).toBeUndefined();
+    expect(pkg.scripts["tauri:dev"]).toBeUndefined();
+    expect(pkg.scripts.update).toContain(
+      "cargo update --manifest-path src-tauri/Cargo.toml",
+    );
+
+    const releaseYml = getFile(files, ".github/workflows/release.yml");
+    expect(releaseYml).toContain("prerelease:");
+    expect(releaseYml).toContain("ank-release-notes --check-prerelease");
+    expect(releaseYml).toContain("ank-release-notes --tag");
+    expect(releaseYml).toContain("finalize-release:");
+
+    const tauriConf = JSON.parse(
+      getFile(files, "src-tauri/tauri.conf.json"),
+    ) as {
+      bundle: { createUpdaterArtifacts: boolean };
+      plugins?: { updater?: unknown };
+    };
+    expect(tauriConf.bundle.createUpdaterArtifacts).toBe(true);
+    expect(tauriConf.plugins?.updater).toBeDefined();
+  });
+
+  test("tauri + updater OFF の場合は updater プラグインを含めない", () => {
+    const opts = buildDefaultOptions("demo-no-upd", {
+      projectType: "tauri",
+      framework: "svelte-vite",
+      tauriUpdater: false,
+    });
+    const files = generateScaffoldFiles(opts);
+    assertAllJsonValid(files);
+
+    const cargoToml = getFile(files, "src-tauri/Cargo.toml");
+    expect(cargoToml).not.toContain("tauri-plugin-updater");
+
+    const tauriConf = JSON.parse(
+      getFile(files, "src-tauri/tauri.conf.json"),
+    ) as {
+      plugins?: { updater?: unknown };
+    };
+    expect(tauriConf.plugins?.updater).toBeUndefined();
+  });
+
+  test("bun-lib (ts / js)", () => {
+    const tsFiles = generateScaffoldFiles(
+      buildDefaultOptions("demo-lib", {
+        projectType: "bun-lib",
+        language: "ts",
+      }),
+    );
+    assertAllJsonValid(tsFiles);
+    expect(tsFiles.map((f) => f.path)).toContain("tsconfig.json");
+    expect(tsFiles.map((f) => f.path)).toContain("tests/hello.test.ts");
+
+    const jsFiles = generateScaffoldFiles(
+      buildDefaultOptions("demo-lib-js", {
+        projectType: "bun-lib",
+        language: "js",
+        jsCheckJs: true,
+      }),
+    );
+    assertAllJsonValid(jsFiles);
+    expect(jsFiles.map((f) => f.path)).toContain("jsconfig.json");
+    expect(jsFiles.map((f) => f.path)).toContain("tests/hello.test.js");
+  });
+
+  test("rust-crate は package.json を生成せず純粋 Rust 構成になる", () => {
+    const files = generateScaffoldFiles(
+      buildDefaultOptions("demo-crate", {
+        projectType: "rust-crate",
+      }),
+    );
+    const paths = files.map((f) => f.path);
+    expect(paths).toContain("Cargo.toml");
+    expect(paths).toContain("src/lib.rs");
+    expect(paths).toContain(".github/workflows/ci.yml");
+    expect(paths).not.toContain("package.json");
+    expect(getFile(files, ".gitignore")).toContain("Cargo.lock");
+  });
+});

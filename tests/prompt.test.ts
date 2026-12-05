@@ -1,0 +1,62 @@
+import { describe, expect, test } from "bun:test";
+import { buildDefaultOptions, parseCliArgs } from "../tools/prompt.ts";
+import {
+  normalizeProjectName,
+  toAppTitle,
+  toRustCrateIdent,
+} from "../tools/types.ts";
+
+describe("types helpers", () => {
+  test("プロジェクト名をケバブケースへ正規化する", () => {
+    expect(normalizeProjectName("My_Cool App")).toBe("my-cool-app");
+    expect(normalizeProjectName("machirun-next")).toBe("machirun-next");
+    expect(() => normalizeProjectName("   ")).toThrow();
+  });
+
+  test("表示名と Rust クレート識別子を正しく変換する", () => {
+    expect(toAppTitle("machirun-next")).toBe("Machirun Next");
+    expect(toRustCrateIdent("vr-overlay")).toBe("vr_overlay");
+    expect(toRustCrateIdent("2d-map")).toBe("crate_2d_map");
+  });
+});
+
+describe("parseCliArgs & buildDefaultOptions", () => {
+  test("主要オプションとフラグを正しくパースする", () => {
+    const parsed = parseCliArgs([
+      "my-desktop",
+      "--type",
+      "tauri",
+      "--framework",
+      "sveltekit",
+      "--ui",
+      "none",
+      "--no-updater",
+      "--no-git",
+      "--no-install",
+      "--yes",
+    ]);
+
+    expect(parsed.targetDir).toBe("my-desktop");
+    expect(parsed.yes).toBe(true);
+    expect(parsed.overrides.projectType).toBe("tauri");
+    expect(parsed.overrides.framework).toBe("sveltekit");
+    expect(parsed.overrides.ui).toBe("none");
+    expect(parsed.overrides.tauriUpdater).toBe(false);
+    expect(parsed.overrides.initGit).toBe(false);
+    expect(parsed.overrides.installDeps).toBe(false);
+  });
+
+  test("不正な --type 値はエラーを投げる", () => {
+    expect(() => parseCliArgs(["app", "--type", "invalid"])).toThrow();
+  });
+
+  test("buildDefaultOptions は規約通りの既定値を適用する", () => {
+    const opts = buildDefaultOptions("sample-app");
+    expect(opts.name).toBe("sample-app");
+    expect(opts.appTitle).toBe("Sample App");
+    expect(opts.version).toBe("1.0.0-pre.1");
+    expect(opts.license).toBe("GPL-3.0-only");
+    expect(opts.tauriIdentifier).toBe("city.machibayashi.sample-app");
+    expect(opts.useCommonDocs).toBe(true);
+  });
+});

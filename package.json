@@ -1,0 +1,60 @@
+{
+  "name": "@ankred/template-bun",
+  "appTitle": "ANKRED Template Bun",
+  "private": true,
+  "version": "1.0.0-pre.1",
+  "type": "module",
+  "description": "ANKRED 新規プロジェクト向け対話型スキャフォールドテンプレート（Web / Tauri v2 / Bun CLI・ライブラリ / Pure Rust）",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "bin": {
+    "ank-create": "./cli.ts",
+    "create-ankred": "./cli.ts"
+  },
+  "exports": {
+    ".": "./index.ts",
+    "./types": "./tools/types.ts",
+    "./prompt": "./tools/prompt.ts",
+    "./generator": "./tools/generator.ts",
+    "./writer": "./tools/writer.ts"
+  },
+  "author": {
+    "name": "ANKRED",
+    "url": "https://ank.red",
+    "social": {
+      "x": "https://x.com/_ankred",
+      "misskey": "https://misskey.io/@Ankred"
+    }
+  },
+  "homepage": "https://github.com/Ank-red/template-bun",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ank-red/template-bun.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ank-red/template-bun/issues"
+  },
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "create": "bun run ./cli.ts",
+    "check": "bun check --no-script && bun fmt",
+    "check:ci": "bun check --no-script && bun fmt --check",
+    "test": "bun test",
+    "update": "bun update",
+    "context": "ank-context",
+    "release:patch": "ank-release patch",
+    "release:minor": "ank-release minor",
+    "release:major": "ank-release major",
+    "release:pre": "ank-release pre",
+    "release:r": "ank-release release"
+  },
+  "toolkitDev": {
+    "context": {
+      "outputFile": "context_template-bun.md"
+    }
+  },
+  "devDependencies": {
+    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.1",
+    "@types/bun": "^1.4.5"
+  }
+}

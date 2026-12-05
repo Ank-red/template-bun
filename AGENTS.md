@@ -10,21 +10,24 @@
 - 適用スタック規約:
   - [`../docs/standards/stack-bun-lib.md`](../docs/standards/stack-bun-lib.md)
 
-※単体リポジトリのみを開いており `../docs/` が存在しない場合は、本ファイルと [`README.md`](./README.md) に従って作業すること。
+※単体リポジトリのみを開いており `../docs/` が存在しない場合は、本ファイルと [`README/CODING_STANDARDS.md`](./README/CODING_STANDARDS.md) に従って作業すること。
 
-## 2. プロジェクト概要・現在のステータス
+## 2. プロジェクト概要・固有ドキュメント
 
-**ANKRED Template Bun (`@ankred/template-bun`)** は、ANKRED の新規プロジェクト（Web / Tauri / Bun CLI・ライブラリ / Pure Rust）を対話型ウィザードで生成するテンプレートリポジトリ。
+**ANKRED Template Bun (`@ankred/template-bun`)** は、ANKRED の新規プロジェクト（Web / Tauri v2 / Bun CLI・ライブラリ / Pure Rust）を対話型ウィザードまたは CLI フラグで生成するテンプレートジェネレータ。
 
-- 設計・実装計画: [`README.md`](./README.md)
-- **現在フェーズ**: 設計・計画立案フェーズ（スキャフォールド本体の実装に入る前に、プロンプト UI や生成マトリクスについてユーザーの承認を得ること）。
+- 使い方・オプションリファレンス: [`README.md`](./README.md)
+- 固有コーディング規約: [`README/CODING_STANDARDS.md`](./README/CODING_STANDARDS.md)
 
 ## 3. リポジトリ固有の境界制約
 
+- **外部ランタイム依存ゼロの維持**: `dependencies` に外部パッケージを追加せず、Bun・Node 標準モジュールのみで実装する。
 - **必要な構成のみ生成**: 選択したプロジェクト種別・言語・フレームワークに応じて必要なスクリプトと設定ファイルだけを生成し、不要なボイラープレートを混ぜない。
-- **共通規約との同期**: 生成される `AGENTS.md` / `README/CODING_STANDARDS.md` / `package.json` スクリプトは、常に `../docs/standards/` の最新方針および `@ankred/toolkit-dev` の仕様に合わせる。
+- **共通規約との同期**: 生成される `AGENTS.md` / `README/CODING_STANDARDS.md` / `package.json` / `.github/workflows/` は、常に `../docs/standards/` の最新方針および `@ankred/toolkit-dev` の仕様に合わせる。
 
-## 4. 検証ゲート（実装フェーズ移行後の必須チェック）
+## 4. 検証ゲート（完了報告前に必須実行）
+
+コードを変更したら、完了報告前に以下がエラー・警告ゼロで通過することを確認する：
 
 - 型・フォーマットチェック: `bun run check`（CI 同等検証: `bun run check:ci`）
-- 生成組み合わせテスト: `bun test`
+- ユニットテスト（生成マトリクス検証）: `bun test`
