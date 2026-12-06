@@ -4,22 +4,22 @@ function buildStackLinks(options: ScaffoldOptions): string[] {
   const links: string[] = [];
   if (options.projectType === "web" || options.projectType === "tauri") {
     links.push(
-      "  - [`../docs/standards/stack-svelte-ts.md`](../docs/standards/stack-svelte-ts.md)",
+      "  - [`../ankred-handler-one/standards/stack-svelte-ts.md`](../ankred-handler-one/standards/stack-svelte-ts.md)",
     );
   }
   if (options.projectType === "tauri") {
     links.push(
-      "  - [`../docs/standards/stack-rust-tauri.md`](../docs/standards/stack-rust-tauri.md)",
+      "  - [`../ankred-handler-one/standards/stack-rust-tauri.md`](../ankred-handler-one/standards/stack-rust-tauri.md)",
     );
   }
   if (options.projectType === "rust-crate") {
     links.push(
-      "  - [`../docs/standards/stack-rust-tauri.md`](../docs/standards/stack-rust-tauri.md)（1. Rust 共通規約）",
+      "  - [`../ankred-handler-one/standards/stack-rust-tauri.md`](../ankred-handler-one/standards/stack-rust-tauri.md)（1. Rust 共通規約）",
     );
   }
   if (options.projectType === "bun-lib") {
     links.push(
-      "  - [`../docs/standards/stack-bun-lib.md`](../docs/standards/stack-bun-lib.md)",
+      "  - [`../ankred-handler-one/standards/stack-bun-lib.md`](../ankred-handler-one/standards/stack-bun-lib.md)",
     );
   }
   return links;
@@ -58,15 +58,15 @@ function buildAgentsMd(options: ScaffoldOptions): string {
   const commonSection = options.useCommonDocs
     ? `## 1. 共通規約の参照（作業開始前に必読）
 
-本リポジトリでは、ワークスペース先頭の共通フォルダ \`docs\`（並列パス \`../docs/\`）の以下ルールを適用する。
+本リポジトリでは、ワークスペース先頭の共通フォルダ \`ankred-handler-one\`（並列パス \`../ankred-handler-one/\`）の以下ルールを適用する。
 ※個別ルールと競合する場合は、本ファイルおよび本リポジトリ内の仕様書を優先する。
 
-- 行動・運用ルール: [\`../docs/AGENTS.md\`](../docs/AGENTS.md)
-- 共通コーディング規約: [\`../docs/standards/common.md\`](../docs/standards/common.md)
+- 行動・運用ルール: [\`../ankred-handler-one/COMMON_AGENTS.md\`](../ankred-handler-one/COMMON_AGENTS.md)
+- 共通コーディング規約: [\`../ankred-handler-one/standards/common.md\`](../ankred-handler-one/standards/common.md)
 - 適用スタック規約:
 ${stackLinks.join("\n")}
 
-※単体リポジトリのみを開いており \`../docs/\` が存在しない場合は、本ファイルと [\`README/CODING_STANDARDS.md\`](./README/CODING_STANDARDS.md) に従って作業すること。`
+※単体リポジトリのみを開いており \`../ankred-handler-one/\` が存在しない場合は、本ファイルと [\`README/CODING_STANDARDS.md\`](./README/CODING_STANDARDS.md) に従って作業すること。`
     : `## 1. 開発・行動ルール
 
 - 外部の Linter / Formatter（ESLint / Biome / Prettier 等）を勝手に導入しない。
@@ -102,7 +102,7 @@ function buildCodingStandardsMd(options: ScaffoldOptions): string {
 
 共通の運用ルールおよび各技術スタックの基本原則は、以下を参照してください：
 
-- 全プロジェクト共通規約: [\`../docs/standards/common.md\`](../docs/standards/common.md)
+- 全プロジェクト共通規約: [\`../ankred-handler-one/standards/common.md\`](../ankred-handler-one/standards/common.md)
 ${stackLinks}
 
 ---`

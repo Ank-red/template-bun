@@ -107,6 +107,7 @@ export function generateFrontendFiles(
     ? "bun update && cargo update --manifest-path src-tauri/Cargo.toml"
     : "bun update";
   scripts.context = "ank-context";
+  scripts.changelog = "ank-changelog";
   scripts["release:patch"] = "ank-release patch";
   scripts["release:minor"] = "ank-release minor";
   scripts["release:major"] = "ank-release major";
@@ -114,6 +115,9 @@ export function generateFrontendFiles(
   scripts["release:r"] = "ank-release release";
 
   const toolkitDev: Record<string, unknown> = {
+    release: {
+      changelogFile: "README/CHANGELOG.md",
+    },
     context: {
       outputFile: `context_${options.name}.md`,
     },
@@ -248,15 +252,16 @@ export function generateFrontendFiles(
     port: ${devPort},
   },`;
 
-  const viteConfig = `${viteImport ? `${viteImport}\n` : ""}import { defineConfig } from "vite";
+  const viteConfig = `import { createAppDefines } from "@ankred/toolkit-dev/vite";
+${viteImport ? `${viteImport}\n` : ""}import { defineConfig } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 
 export default defineConfig(() => ({
   plugins: ${vitePlugins},
-  define: {
-    __APP_TITLE__: JSON.stringify(packageJson.appTitle || "${options.appTitle}"),
-    __APP_VERSION__: JSON.stringify(packageJson.version || "${options.version}"),
-  },
+  define: createAppDefines({
+    packageJson,
+    includeChangelog: ${isTauri ? "true" : "false"},
+  }),
 ${viteServer}
 }));
 `;

@@ -50,7 +50,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(getFile(files, "src/vite-env.d.ts")).toContain(
       'import type {} from "beercss";',
     );
-    expect(getFile(files, "AGENTS.md")).toContain("../docs/AGENTS.md");
+    expect(getFile(files, "AGENTS.md")).toContain(
+      "../ankred-handler-one/COMMON_AGENTS.md",
+    );
   });
 
   test("web + sveltekit + ts + none + ci-only", () => {
@@ -70,7 +72,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).toContain(".github/workflows/ci.yml");
     expect(paths).not.toContain("wrangler.toml");
     expect(paths).not.toContain(".github/workflows/deploy.yml");
-    expect(getFile(files, "AGENTS.md")).not.toContain("../docs/AGENTS.md");
+    expect(getFile(files, "AGENTS.md")).not.toContain(
+      "../ankred-handler-one/COMMON_AGENTS.md",
+    );
   });
 
   test("web + vanilla + js (checkJs 無効)", () => {

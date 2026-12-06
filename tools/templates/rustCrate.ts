@@ -100,9 +100,23 @@ jobs:
         run: cargo test
 `;
 
+  const toolkitDevConfig = `${JSON.stringify(
+    {
+      release: {
+        changelogFile: "README/CHANGELOG.md",
+      },
+      changelog: {
+        outputFile: "README/CHANGELOG.md",
+      },
+    },
+    null,
+    2,
+  )}\n`;
+
   return [
     { path: "Cargo.toml", content: cargoToml },
     { path: "src/lib.rs", content: libRs },
+    { path: "toolkit-dev.config.json", content: toolkitDevConfig },
     { path: ".github/workflows/ci.yml", content: ciYml },
   ];
 }

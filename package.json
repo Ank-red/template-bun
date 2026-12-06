@@ -42,6 +42,7 @@
     "test": "bun test",
     "update": "bun update",
     "context": "ank-context",
+    "changelog": "ank-changelog",
     "release:patch": "ank-release patch",
     "release:minor": "ank-release minor",
     "release:major": "ank-release major",
@@ -49,12 +50,15 @@
     "release:r": "ank-release release"
   },
   "toolkitDev": {
+    "release": {
+      "changelogFile": "README/CHANGELOG.md"
+    },
     "context": {
       "outputFile": "context_template-bun.md"
     }
   },
   "devDependencies": {
-    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.2",
+    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.3",
     "@types/bun": "^1.4.5"
   }
 }

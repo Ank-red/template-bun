@@ -62,6 +62,7 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
       test: "bun test",
       update: "bun update",
       context: "ank-context",
+      changelog: "ank-changelog",
       "release:patch": "ank-release patch",
       "release:minor": "ank-release minor",
       "release:major": "ank-release major",
@@ -69,6 +70,9 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
       "release:r": "ank-release release",
     },
     toolkitDev: {
+      release: {
+        changelogFile: "README/CHANGELOG.md",
+      },
       context: {
         outputFile: `context_${options.name}.md`,
       },
