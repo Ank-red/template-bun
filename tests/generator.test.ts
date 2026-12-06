@@ -44,6 +44,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     };
     expect(pkg.scripts.check).toContain("bun fmt");
     expect(pkg.scripts["check:ci"]).toContain("bun fmt --check");
+    expect(pkg.scripts.update).toBe("ank-update");
     expect(pkg.scripts.tauri).toBeUndefined();
     expect(pkg.dependencies.beercss).toBeDefined();
 
@@ -117,9 +118,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     };
     expect(pkg.scripts.tauri).toBeUndefined();
     expect(pkg.scripts["tauri:dev"]).toBeUndefined();
-    expect(pkg.scripts.update).toContain(
-      "cargo update --manifest-path src-tauri/Cargo.toml",
-    );
+    expect(pkg.scripts.update).toBe("ank-update");
 
     const releaseYml = getFile(files, ".github/workflows/release.yml");
     expect(releaseYml).toContain("prerelease:");
@@ -167,6 +166,14 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     assertAllJsonValid(tsFiles);
     expect(tsFiles.map((f) => f.path)).toContain("tsconfig.json");
     expect(tsFiles.map((f) => f.path)).toContain("tests/hello.test.ts");
+    const tsPkg = JSON.parse(getFile(tsFiles, "package.json")) as {
+      scripts: Record<string, string>;
+    };
+    expect(tsPkg.scripts.update).toBe("ank-update");
+    const bunLibReleaseYml = getFile(tsFiles, ".github/workflows/release.yml");
+    expect(bunLibReleaseYml).toContain("prerelease:");
+    expect(bunLibReleaseYml).toContain("ank-release-notes --check-prerelease");
+    expect(bunLibReleaseYml).toContain("ank-release-notes --tag");
 
     const jsFiles = generateScaffoldFiles(
       buildDefaultOptions("demo-lib-js", {
@@ -190,7 +197,15 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).toContain("Cargo.toml");
     expect(paths).toContain("src/lib.rs");
     expect(paths).toContain(".github/workflows/ci.yml");
+    expect(paths).toContain(".github/workflows/release.yml");
     expect(paths).not.toContain("package.json");
+    const rustReleaseYml = getFile(files, ".github/workflows/release.yml");
+    expect(rustReleaseYml).toContain("prerelease:");
+    expect(rustReleaseYml).toContain("release-notes --check-prerelease");
+    expect(rustReleaseYml).toContain("release-notes --tag");
+    expect(rustReleaseYml).toContain(
+      "cargo clippy --all-targets -- -D warnings",
+    );
     expect(getFile(files, ".gitignore")).toContain("Cargo.lock");
   });
 });

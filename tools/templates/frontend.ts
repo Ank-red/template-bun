@@ -103,9 +103,7 @@ export function generateFrontendFiles(
     scripts["check:ci"] = "bun fmt --check";
   }
 
-  scripts.update = isTauri
-    ? "bun update && cargo update --manifest-path src-tauri/Cargo.toml"
-    : "bun update";
+  scripts.update = "ank-update";
   scripts.context = "ank-context";
   scripts.changelog = "ank-changelog";
   scripts["release:patch"] = "ank-release patch";
