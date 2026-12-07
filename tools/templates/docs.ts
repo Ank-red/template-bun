@@ -1,4 +1,5 @@
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
+import { GPL3_LICENSE_TEXT } from "./licenseGpl3.ts";
 
 function buildStackLinks(options: ScaffoldOptions): string[] {
   const links: string[] = [];
@@ -189,6 +190,11 @@ cargo test
 \`\`\``;
   }
 
+  const licenseLine =
+    options.license === "GPL-3.0-only"
+      ? "本プロジェクトは [GNU General Public License v3.0 (`GPL-3.0-only`)](./LICENSE) の下で公開されています。"
+      : `\`${options.license}\``;
+
   return `# ${options.appTitle}
 
 ${options.description}
@@ -204,7 +210,7 @@ ${commands}
 
 ## ライセンス
 
-\`${options.license}\`
+${licenseLine}
 `;
 }
 
@@ -240,10 +246,10 @@ context*.md
 }
 
 /**
- * 共通ドキュメント（`AGENTS.md` / `README.md` / `README/CODING_STANDARDS.md` / `.gitignore`）を生成する
+ * 共通ドキュメント（`AGENTS.md` / `README.md` / `README/CODING_STANDARDS.md` / `.gitignore` / `LICENSE`）を生成する
  */
 export function generateDocFiles(options: ScaffoldOptions): GeneratedFile[] {
-  return [
+  const files: GeneratedFile[] = [
     { path: ".gitignore", content: buildGitignore(options) },
     { path: "AGENTS.md", content: buildAgentsMd(options) },
     { path: "README.md", content: buildReadmeMd(options) },
@@ -252,4 +258,10 @@ export function generateDocFiles(options: ScaffoldOptions): GeneratedFile[] {
       content: buildCodingStandardsMd(options),
     },
   ];
+
+  if (options.license === "GPL-3.0-only") {
+    files.push({ path: "LICENSE", content: GPL3_LICENSE_TEXT });
+  }
+
+  return files;
 }

@@ -208,4 +208,39 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     );
     expect(getFile(files, ".gitignore")).toContain("Cargo.lock");
   });
+
+  test("GPL-3.0-only 指定時は全プロジェクト種別で GNU GPL v3.0 LICENSE と統一 README 表記を生成する", async () => {
+    const expectedLicense = (
+      await Bun.file(new URL("../LICENSE", import.meta.url)).text()
+    ).replace(/\r\n/g, "\n");
+    const normalizedExpected = expectedLicense.endsWith("\n")
+      ? expectedLicense
+      : `${expectedLicense}\n`;
+
+    for (const projectType of [
+      "web",
+      "tauri",
+      "bun-lib",
+      "rust-crate",
+    ] as const) {
+      const files = generateScaffoldFiles(
+        buildDefaultOptions(`demo-${projectType}`, { projectType }),
+      );
+      expect(getFile(files, "LICENSE")).toBe(normalizedExpected);
+      expect(getFile(files, "README.md")).toContain(
+        "本プロジェクトは [GNU General Public License v3.0 (`GPL-3.0-only`)](./LICENSE) の下で公開されています。",
+      );
+    }
+  });
+
+  test("GPL-3.0-only 以外のライセンス指定時は GPL LICENSE を生成せず SPDX 表記のみ出力する", () => {
+    const files = generateScaffoldFiles(
+      buildDefaultOptions("demo-mit", {
+        projectType: "bun-lib",
+        license: "MIT",
+      }),
+    );
+    expect(files.map((f) => f.path)).not.toContain("LICENSE");
+    expect(getFile(files, "README.md")).toContain("`MIT`");
+  });
 });

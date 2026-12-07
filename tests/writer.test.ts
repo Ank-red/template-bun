@@ -25,6 +25,7 @@ describe("writeScaffold: 実ディレクトリ書き出し＆生成物検証", (
         isBunProject: true,
       });
       expect(res.writtenCount).toBe(files.length);
+      expect(existsSync(path.join(tempDir, "LICENSE"))).toBe(true);
       expect(existsSync(path.join(tempDir, "package.json"))).toBe(true);
       expect(existsSync(path.join(tempDir, "tests", "hello.test.ts"))).toBe(
         true,
