@@ -165,6 +165,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
 
     const cargoToml = getFile(files, "src-tauri/Cargo.toml");
     expect(cargoToml).not.toContain("tauri-plugin-updater");
+    expect(cargoToml).toContain('edition = "2024"');
+    expect(cargoToml).toContain('rust-version = "1.90"');
 
     const tauriConf = JSON.parse(
       getFile(files, "src-tauri/tauri.conf.json"),
@@ -225,6 +227,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     );
     const paths = files.map((f) => f.path);
     expect(paths).toContain("Cargo.toml");
+    const rustCargoToml = getFile(files, "Cargo.toml");
+    expect(rustCargoToml).toContain('edition = "2024"');
+    expect(rustCargoToml).toContain('rust-version = "1.90"');
     expect(paths).toContain("src/lib.rs");
     expect(paths).toContain(".github/workflows/ci.yml");
     expect(paths).toContain(".github/workflows/release.yml");

@@ -17,6 +17,7 @@ export function generateRustCrateFiles(
 name = "${options.name}"
 version = "${options.version}"
 edition = "2024"
+rust-version = "${DEFAULT_VERSIONS.rustVersion}"
 authors = ["ANKRED"]
 license = "${options.license}"
 repository = "https://github.com/${options.githubOwner}/${options.name}"

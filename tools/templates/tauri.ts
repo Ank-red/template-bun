@@ -1,4 +1,5 @@
 import {
+  DEFAULT_VERSIONS,
   type GeneratedFile,
   type ScaffoldOptions,
   toRustCrateIdent,
@@ -27,6 +28,7 @@ authors = ["ANKRED"]
 license = "${options.license}"
 repository = "https://github.com/${options.githubOwner}/${options.name}.git"
 edition = "2024"
+rust-version = "${DEFAULT_VERSIONS.rustVersion}"
 
 [lib]
 name = "${libIdent}"
