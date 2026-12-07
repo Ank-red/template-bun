@@ -43,7 +43,7 @@ export interface ScaffoldOptions {
   tauriUpdater: boolean;
   /** JavaScript 選択時に JSDoc ベースの checkJs を有効化するか */
   jsCheckJs: boolean;
-  /** `../docs/` 共通規約への参照を含めるか */
+  /** `../ankred-handler-one/` 共通規約への参照を含めるか */
   useCommonDocs: boolean;
   /** 生成後に `git init -b prime` を実行するか */
   initGit: boolean;

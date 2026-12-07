@@ -371,7 +371,7 @@ export async function runInteractiveWizard(
     const useCommonDocs =
       initial.overrides.useCommonDocs ??
       (await askBool(
-        "../docs/ の共通規約参照を AGENTS.md に含めますか？",
+        "../ankred-handler-one/ の共通規約参照を AGENTS.md に含めますか？",
         defaults.useCommonDocs,
       ));
     const initGit =

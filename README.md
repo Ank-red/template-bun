@@ -2,7 +2,7 @@
 
 ANKRED の新規プロジェクト（Web / Tauri v2 / Bun CLI・ライブラリ / Pure Rust クレート）を **対話型ウィザード** または **CLI フラグ** で一発生成するスキャフォールドテンプレートです。
 
-外部ランタイム依存ゼロ（Bun + Node 標準モジュールのみ）で動作し、生成されるプロジェクトは自動的に `X:/DEV/docs` 共通規約と `@ankred/toolkit-dev` の標準構成に準拠します。
+外部ランタイム依存ゼロ（Bun + Node 標準モジュールのみ）で動作し、生成されるプロジェクトは自動的に `../ankred-handler-one/` 共通規約と `@ankred/toolkit-dev` の標準構成に準拠します。
 
 ---
 
@@ -31,7 +31,7 @@ bunx github:Ank-red/template-bun my-desktop-app --yes --type tauri --framework s
 4. **UI ライブラリ**（`web` / `tauri` のみ）: `beercss`（BeerCSS + Material Dynamic Colors） / `none`
 5. **デプロイ・CI**（`web` のみ）: `cloudflare-pages`（`wrangler.toml` + `deploy.yml`） / `ci-only`（`ci.yml`）
 6. **Tauri 設定**（`tauri` のみ）: `identifier` / Tauri Updater（署名付き自動更新）の ON/OFF
-7. **メタ情報・初期処理**: 表示名、説明文、初期バージョン（既定 `1.0.0-pre.1`）、`../docs/` 共通規約参照、`git init -b prime`、`bun install`
+7. **メタ情報・初期処理**: 表示名、説明文、初期バージョン（既定 `1.0.0-pre.1`）、`../ankred-handler-one/` 共通規約参照、`git init -b prime`、`bun install`
 
 ---
 
@@ -49,7 +49,7 @@ bunx github:Ank-red/template-bun my-desktop-app --yes --type tauri --framework s
 | `--check-js` / `--no-check-js`                  | JS 選択時の `checkJs` 有効 / 無効                    |
 | `--title <TITLE>` / `--description <DESC>`      | 表示名 / 説明文                                      |
 | `--version <SEMVER>` / `--license <SPDX>`       | 初期バージョン / ライセンス                          |
-| `--no-common-docs`                              | `../docs/` 共通規約参照を含めない                    |
+| `--no-common-docs`                              | `../ankred-handler-one/` 共通規約参照を含めない      |
 | `--no-git` / `--no-install`                     | `git init` / `bun install` をスキップ                |
 | `--force`                                       | 空でないディレクトリへの上書きを許可                 |
 | `-y, --yes`                                     | 対話ウィザードを省略し既定値＋指定フラグで即生成     |
@@ -66,3 +66,9 @@ bun run check:ci          # 型チェック + フォーマット検証（書き�
 bun test                  # 全スタック組み合わせ生成＆書き出しテスト
 bun run context           # AI コンテキスト用 Markdown 出力
 ```
+
+---
+
+## ライセンス
+
+本プロジェクトは [GNU General Public License v3.0 (`GPL-3.0-only`)](./LICENSE) の下で公開されています。

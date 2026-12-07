@@ -36,7 +36,7 @@ function printHelp(): void {
       "  --version <SEMVER>                        初期バージョン（既定: 1.0.0-pre.1）",
       "  --license <SPDX>                          ライセンス（既定: GPL-3.0-only）",
       "  --owner <GITHUB_OWNER>                    GitHub オーナー（既定: Ank-red）",
-      "  --no-common-docs                          ../docs/ 共通規約参照を含めない",
+      "  --no-common-docs                          ../ankred-handler-one/ 共通規約参照を含めない",
       "  --no-git                                  git init をスキップ",
       "  --no-install                              bun install をスキップ",
       "  --force                                   空でないディレクトリへの上書きを許可",

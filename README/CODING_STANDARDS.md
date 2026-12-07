@@ -6,8 +6,8 @@
 
 共通の運用ルールおよび Bun / TypeScript ライブラリの基本原則は、以下を参照してください：
 
-- 全プロジェクト共通規約: [`../docs/standards/common.md`](../docs/standards/common.md)
-- Bun / TypeScript ライブラリ規約: [`../docs/standards/stack-bun-lib.md`](../docs/standards/stack-bun-lib.md)
+- 全プロジェクト共通規約: [`../ankred-handler-one/standards/common.md`](../ankred-handler-one/standards/common.md)
+- Bun / TypeScript ライブラリ規約: [`../ankred-handler-one/standards/stack-bun-lib.md`](../ankred-handler-one/standards/stack-bun-lib.md)
 
 ---
 
@@ -23,7 +23,8 @@
   - `generator.ts`: `ScaffoldOptions` から `GeneratedFile[]` を副作用なしで組み立てる純粋オーケストレータ。
   - `writer.ts`: ディレクトリ空チェック・ファイル書き出し・`git init -b prime`・`bun install` の後処理。
   - `templates/`:
-    - `docs.ts`: `AGENTS.md`, `README.md`, `README/CODING_STANDARDS.md`, `.gitignore` 生成。
+    - `docs.ts`: `AGENTS.md`, `README.md`, `README/CODING_STANDARDS.md`, `.gitignore`, `LICENSE` 生成。
+    - `licenseGpl3.ts`: 生成テンプレート用 GNU General Public License v3.0 (`GPL-3.0-only`) 全文定数。
     - `bunLib.ts`: Bun CLI / ライブラリ向けファイル群と `ci.yml` 生成。
     - `frontend.ts`: Web / Tauri UI（Svelte 5 Vite / SvelteKit static / Vanilla、TS / JS、BeerCSS、Cloudflare Pages）生成。
     - `tauri.ts`: `src-tauri/` 一式と統一 `.github/workflows/release.yml` 生成。
