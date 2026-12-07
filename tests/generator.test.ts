@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { generateScaffoldFiles } from "../tools/generator.ts";
 import { buildDefaultOptions } from "../tools/prompt.ts";
-import type { GeneratedFile } from "../tools/types.ts";
+import { DEFAULT_VERSIONS, type GeneratedFile } from "../tools/types.ts";
 
 function getFile(files: readonly GeneratedFile[], relPath: string): string {
   const hit = files.find((f) => f.path === relPath);
@@ -39,9 +39,18 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths.some((p) => p.startsWith("src-tauri/"))).toBe(false);
 
     const pkg = JSON.parse(getFile(files, "package.json")) as {
+      author: {
+        name: string;
+        url: string;
+        social: { x: string; misskey: string };
+      };
       scripts: Record<string, string>;
       dependencies: Record<string, string>;
     };
+    expect(pkg.author.social).toEqual({
+      x: "https://x.com/_ankred",
+      misskey: "https://misskey.io/@Ankred",
+    });
     expect(pkg.scripts.check).toContain("bun fmt");
     expect(pkg.scripts["check:ci"]).toContain("bun fmt --check");
     expect(pkg.scripts.update).toBe("ank-update");
@@ -125,6 +134,13 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(releaseYml).toContain("ank-release-notes --check-prerelease");
     expect(releaseYml).toContain("ank-release-notes --tag");
     expect(releaseYml).toContain("finalize-release:");
+    expect(releaseYml).toContain(
+      'git rev-parse -q --verify "refs/tags/${TAG_NAME}"',
+    );
+    expect(releaseYml).toContain('IS_PRE="${INPUT_PRERELEASE}"');
+    expect(releaseYml).not.toContain("RELEASE_BODY<<EOF");
+    expect(releaseYml).toContain("crypto.randomUUID()");
+    expect(releaseYml).toContain('BODY="Release ${TAG_NAME}"');
 
     const tauriConf = JSON.parse(
       getFile(files, "src-tauri/tauri.conf.json"),
@@ -167,13 +183,25 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(tsFiles.map((f) => f.path)).toContain("tsconfig.json");
     expect(tsFiles.map((f) => f.path)).toContain("tests/hello.test.ts");
     const tsPkg = JSON.parse(getFile(tsFiles, "package.json")) as {
+      author: {
+        name: string;
+        url: string;
+        social: { x: string; misskey: string };
+      };
       scripts: Record<string, string>;
     };
+    expect(tsPkg.author.social).toEqual({
+      x: "https://x.com/_ankred",
+      misskey: "https://misskey.io/@Ankred",
+    });
     expect(tsPkg.scripts.update).toBe("ank-update");
     const bunLibReleaseYml = getFile(tsFiles, ".github/workflows/release.yml");
     expect(bunLibReleaseYml).toContain("prerelease:");
     expect(bunLibReleaseYml).toContain("ank-release-notes --check-prerelease");
     expect(bunLibReleaseYml).toContain("ank-release-notes --tag");
+    expect(bunLibReleaseYml).toContain('if [ -z "${TAG_NAME}" ]; then');
+    expect(bunLibReleaseYml).toContain('IS_PRE="${INPUT_PRERELEASE}"');
+    expect(bunLibReleaseYml).toContain("tr -d '[:space:]'");
 
     const jsFiles = generateScaffoldFiles(
       buildDefaultOptions("demo-lib-js", {
@@ -201,8 +229,18 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).not.toContain("package.json");
     const rustReleaseYml = getFile(files, ".github/workflows/release.yml");
     expect(rustReleaseYml).toContain("prerelease:");
-    expect(rustReleaseYml).toContain("release-notes --check-prerelease");
-    expect(rustReleaseYml).toContain("release-notes --tag");
+    expect(rustReleaseYml).toContain(
+      `bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease`,
+    );
+    expect(rustReleaseYml).toContain(
+      `bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --tag`,
+    );
+    expect(rustReleaseYml).not.toContain(
+      `bunx ${DEFAULT_VERSIONS.toolkitDev} release-notes`,
+    );
+    expect(rustReleaseYml).toContain('if [ -z "${TAG_NAME}" ]; then');
+    expect(rustReleaseYml).toContain('IS_PRE="${INPUT_PRERELEASE}"');
+    expect(rustReleaseYml).toContain("tr -d '[:space:]'");
     expect(rustReleaseYml).toContain(
       "cargo clippy --all-targets -- -D warnings",
     );

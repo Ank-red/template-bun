@@ -301,16 +301,22 @@ jobs:
       - name: Resolve release tag and prerelease flag
         id: release_meta
         shell: bash
+        env:
+          INPUT_PRERELEASE: \${{ inputs.prerelease }}
         run: |
           if [[ "\${GITHUB_REF}" == refs/tags/* ]]; then
             TAG_NAME="\${GITHUB_REF_NAME}"
           else
             PKG_VER=\$(bun -e 'const pkg = await Bun.file("package.json").json(); console.log(pkg.version);')
             TAG_NAME="v\${PKG_VER}"
+            if ! git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null; then
+              echo "::error::公開対象の Git タグ \${TAG_NAME} が見つかりません。先にタグを作成して push してください。" >&2
+              exit 1
+            fi
           fi
 
           if [[ "\${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            IS_PRE="\${{ inputs.prerelease }}"
+            IS_PRE="\${INPUT_PRERELEASE}"
           else
             IS_PRE=\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")
           fi
@@ -385,12 +391,18 @@ jobs:
 
       - name: Generate release notes via toolkit-dev
         shell: bash
+        env:
+          TAG_NAME: \${{ needs.verify.outputs.tag_name }}
         run: |
-          BODY=\$(bunx ank-release-notes --tag "\${{ needs.verify.outputs.tag_name }}")
+          BODY=\$(bunx ank-release-notes --tag "\${TAG_NAME}")
+          if [[ -z "\${BODY//[[:space:]]/}" ]]; then
+            BODY="Release \${TAG_NAME}"
+          fi
+          DELIMITER="EOF_\$(bun -e 'console.log(crypto.randomUUID())')"
           {
-            echo "RELEASE_BODY<<EOF"
-            echo "\$BODY"
-            echo "EOF"
+            echo "RELEASE_BODY<<\${DELIMITER}"
+            printf '%s\\n' "\${BODY}"
+            echo "\${DELIMITER}"
           } >> "\$GITHUB_ENV"
 
       - name: Build and upload Tauri bundle to draft release

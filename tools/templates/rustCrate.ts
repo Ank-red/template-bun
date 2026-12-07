@@ -173,17 +173,23 @@ jobs:
           if [ "\${EVENT_NAME}" = "push" ]; then
             TAG_NAME="\${REF_NAME}"
           else
-            TAG_NAME="\$(git describe --tags --abbrev=0)"
+            TAG_NAME="\$(git describe --tags --abbrev=0 2>/dev/null || true)"
+            if [ -z "\${TAG_NAME}" ]; then
+              echo "::error::公開対象の Git タグが見つかりません。先に v* タグを作成して push してください。" >&2
+              exit 1
+            fi
           fi
 
-          IS_PRE="\$(bunx ${DEFAULT_VERSIONS.toolkitDev} release-notes --check-prerelease "\${TAG_NAME}")"
-          if [ "\${EVENT_NAME}" = "workflow_dispatch" ] && [ "\${INPUT_PRERELEASE}" = "true" ]; then
-            IS_PRE="true"
+          if [ "\${EVENT_NAME}" = "workflow_dispatch" ]; then
+            IS_PRE="\${INPUT_PRERELEASE}"
+          else
+            IS_PRE="\$(bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease "\${TAG_NAME}")"
           fi
 
           NOTES_FILE="\$(mktemp)"
-          bunx ${DEFAULT_VERSIONS.toolkitDev} release-notes --tag "\${TAG_NAME}" > "\${NOTES_FILE}"
-          if [ ! -s "\${NOTES_FILE}" ]; then
+          trap 'rm -f "\${NOTES_FILE}"' EXIT
+          bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --tag "\${TAG_NAME}" > "\${NOTES_FILE}"
+          if [ ! -s "\${NOTES_FILE}" ] || [ -z "\$(tr -d '[:space:]' < "\${NOTES_FILE}")" ]; then
             echo "Release \${TAG_NAME}" > "\${NOTES_FILE}"
           fi
 

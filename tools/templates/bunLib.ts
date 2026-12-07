@@ -45,6 +45,10 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
     author: {
       name: "ANKRED",
       url: "https://ank.red",
+      social: {
+        x: "https://x.com/_ankred",
+        misskey: "https://misskey.io/@Ankred",
+      },
     },
     homepage: `https://github.com/${options.githubOwner}/${options.name}`,
     repository: {
@@ -259,17 +263,23 @@ jobs:
           if [ "\${EVENT_NAME}" = "push" ]; then
             TAG_NAME="\${REF_NAME}"
           else
-            TAG_NAME="\$(git describe --tags --abbrev=0)"
+            TAG_NAME="\$(git describe --tags --abbrev=0 2>/dev/null || true)"
+            if [ -z "\${TAG_NAME}" ]; then
+              echo "::error::公開対象の Git タグが見つかりません。先に v* タグを作成して push してください。" >&2
+              exit 1
+            fi
           fi
 
-          IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
-          if [ "\${EVENT_NAME}" = "workflow_dispatch" ] && [ "\${INPUT_PRERELEASE}" = "true" ]; then
-            IS_PRE="true"
+          if [ "\${EVENT_NAME}" = "workflow_dispatch" ]; then
+            IS_PRE="\${INPUT_PRERELEASE}"
+          else
+            IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
           fi
 
           NOTES_FILE="\$(mktemp)"
+          trap 'rm -f "\${NOTES_FILE}"' EXIT
           bunx ank-release-notes --tag "\${TAG_NAME}" > "\${NOTES_FILE}"
-          if [ ! -s "\${NOTES_FILE}" ]; then
+          if [ ! -s "\${NOTES_FILE}" ] || [ -z "\$(tr -d '[:space:]' < "\${NOTES_FILE}")" ]; then
             echo "Release \${TAG_NAME}" > "\${NOTES_FILE}"
           fi
 

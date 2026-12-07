@@ -136,6 +136,10 @@ export function generateFrontendFiles(
     author: {
       name: "ANKRED",
       url: "https://ank.red",
+      social: {
+        x: "https://x.com/_ankred",
+        misskey: "https://misskey.io/@Ankred",
+      },
     },
     homepage: `https://github.com/${options.githubOwner}/${options.name}`,
     repository: {
