@@ -1,6 +1,10 @@
 node_modules
 dist
 out
+.worktrees/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 context*.md
 *.log
 .DS_Store

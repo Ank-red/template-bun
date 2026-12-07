@@ -7,16 +7,37 @@ import {
 } from "../tools/types.ts";
 
 describe("types helpers", () => {
-  test("プロジェクト名をケバブケースへ正規化する", () => {
+  test("プロジェクト名をケバブケースへ正規化し Windows 予約デバイス名を拒否する", () => {
     expect(normalizeProjectName("My_Cool App")).toBe("my-cool-app");
     expect(normalizeProjectName("machirun-next")).toBe("machirun-next");
+    expect(normalizeProjectName("console")).toBe("console");
+    expect(normalizeProjectName("com10")).toBe("com10");
     expect(() => normalizeProjectName("   ")).toThrow();
+
+    for (const reserved of [
+      "con",
+      "CON",
+      "prn",
+      "aux",
+      "nul",
+      "com1",
+      "com9",
+      "lpt1",
+      "lpt9",
+    ]) {
+      expect(() => normalizeProjectName(reserved)).toThrow();
+    }
   });
 
-  test("表示名と Rust クレート識別子を正しく変換する", () => {
+  test("表示名と Rust クレート識別子（2024 予約語含む）を正しく変換する", () => {
     expect(toAppTitle("machirun-next")).toBe("Machirun Next");
     expect(toRustCrateIdent("vr-overlay")).toBe("vr_overlay");
     expect(toRustCrateIdent("2d-map")).toBe("crate_2d_map");
+    expect(toRustCrateIdent("gen")).toBe("crate_gen");
+    expect(toRustCrateIdent("match")).toBe("crate_match");
+    expect(toRustCrateIdent("type")).toBe("crate_type");
+    expect(toRustCrateIdent("async")).toBe("crate_async");
+    expect(toRustCrateIdent("try")).toBe("crate_try");
   });
 });
 

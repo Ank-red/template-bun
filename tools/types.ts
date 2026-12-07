@@ -41,6 +41,8 @@ export interface ScaffoldOptions {
   tauriIdentifier: string;
   /** Tauri Updater 署名を有効化するか（tauri のみ） */
   tauriUpdater: boolean;
+  /** Tauri Updater 公開鍵（未設定時はローカルビルド保護のため Updater を無効出力） */
+  tauriUpdaterPubkey?: string;
   /** JavaScript 選択時に JSDoc ベースの checkJs を有効化するか */
   jsCheckJs: boolean;
   /** `../ankred-handler-one/` 共通規約への参照を含めるか */
@@ -55,14 +57,14 @@ export interface ScaffoldOptions {
 export interface GeneratedFile {
   /** プロジェクトルートからの相対パス（`/` 区切り） */
   path: string;
-  /** ファイル本文（LF 改行・末尾改行あり） */
+  /** ファイル本文（テキストは LF 改行・末尾改行あり、バイナリは `base64:<payload>` 形式） */
   content: string;
 }
 
 /** テンプレートが参照する主要パッケージ・ツールチェーンの既定バージョン定数 */
 export const DEFAULT_VERSIONS = {
   rustVersion: "1.90",
-  toolkitDev: "github:Ank-red/toolkit-dev#v1.0.0-pre.6",
+  toolkitDev: "github:Ank-red/toolkit-dev#v1.0.0-pre.7",
   bunTypes: "^1.4.5",
   nodeTypes: "^26.6.11",
   svelte: "^5.60.2",
@@ -73,7 +75,6 @@ export const DEFAULT_VERSIONS = {
   svelteCheck: "^4.7.9",
   vite: "^8.4.1",
   typescript: "^6.0.3",
-  typescriptNative: "npm:typescript@~7.0.2",
   beercss: "^5.0.3",
   materialDynamicColors: "^1.2.0",
   wrangler: "^4.171.0",
@@ -83,6 +84,64 @@ export const DEFAULT_VERSIONS = {
   tauriPluginProcess: "^2.4.0",
   tauriPluginUpdater: "^2.14.1",
 } as const;
+
+const WINDOWS_RESERVED_DEVICE_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+
+/** Rust 2024 厳格キーワードおよび予約語（クレート識別子としてそのまま使用不可） */
+const RUST_RESERVED_KEYWORDS: ReadonlySet<string> = new Set([
+  "as",
+  "async",
+  "await",
+  "break",
+  "const",
+  "continue",
+  "crate",
+  "dyn",
+  "else",
+  "enum",
+  "extern",
+  "false",
+  "fn",
+  "for",
+  "gen",
+  "if",
+  "impl",
+  "in",
+  "let",
+  "loop",
+  "match",
+  "mod",
+  "move",
+  "mut",
+  "pub",
+  "ref",
+  "return",
+  "self",
+  "Self",
+  "static",
+  "struct",
+  "super",
+  "trait",
+  "true",
+  "type",
+  "unsafe",
+  "use",
+  "where",
+  "while",
+  "abstract",
+  "become",
+  "box",
+  "do",
+  "final",
+  "macro",
+  "override",
+  "priv",
+  "try",
+  "typeof",
+  "unsized",
+  "virtual",
+  "yield",
+]);
 
 /**
  * 入力文字列をケバブケースの安全なプロジェクト名へ正規化し検証する
@@ -99,6 +158,11 @@ export function normalizeProjectName(raw: string): string {
   if (!normalized || !/^[a-z0-9][a-z0-9-]*$/.test(normalized)) {
     throw new Error(
       `有効なプロジェクト名を指定してください（英小文字・数字・ハイフン）: "${raw}"`,
+    );
+  }
+  if (WINDOWS_RESERVED_DEVICE_RE.test(normalized)) {
+    throw new Error(
+      `Windows 予約デバイス名はプロジェクト名に使用できません: "${normalized}"`,
     );
   }
   return normalized;
@@ -120,5 +184,8 @@ export function toAppTitle(name: string): string {
  */
 export function toRustCrateIdent(name: string): string {
   const ident = name.replace(/-/g, "_");
-  return /^[0-9]/.test(ident) ? `crate_${ident}` : ident;
+  if (/^[0-9]/.test(ident) || RUST_RESERVED_KEYWORDS.has(ident)) {
+    return `crate_${ident}`;
+  }
+  return ident;
 }

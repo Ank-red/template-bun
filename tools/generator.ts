@@ -39,6 +39,14 @@ export function generateScaffoldFiles(
     }
     seen.add(cleanPath);
 
+    if (file.content.startsWith("base64:")) {
+      normalized.push({
+        path: cleanPath,
+        content: file.content,
+      });
+      continue;
+    }
+
     const lfContent = file.content.replace(/\r\n/g, "\n");
     normalized.push({
       path: cleanPath,

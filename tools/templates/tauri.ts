@@ -1,4 +1,10 @@
 import {
+  escapeRustString,
+  escapeTomlString,
+  escapeYamlDoubleQuoted,
+} from "../escape.ts";
+import { generateDefaultTauriIcons } from "../tauriIcons.ts";
+import {
   DEFAULT_VERSIONS,
   type GeneratedFile,
   type ScaffoldOptions,
@@ -10,27 +16,35 @@ export const DEFAULT_TAURI_CSP =
   "default-src 'self' ipc: http://ipc.localhost https://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost https://asset.localhost; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
 /**
- * Tauri v2 バックエンド（`src-tauri/`）と統一リリースワークフローを生成する
+ * Tauri v2 バックエンド（`src-tauri/`）・既定アイコン・CI・統一リリースワークフローを生成する
  */
 export function generateTauriFiles(options: ScaffoldOptions): GeneratedFile[] {
   const libIdent = `${toRustCrateIdent(options.name)}_lib`;
   const isSvelteKit = options.framework === "sveltekit";
   const devPort = isSvelteKit ? 1420 : 5173;
   const frontendDist = isSvelteKit ? "../build" : "../dist";
+  const trimmedPubkey = options.tauriUpdaterPubkey?.trim() ?? "";
+  const enableUpdater = options.tauriUpdater && trimmedPubkey.length > 0;
+  const isUnlicensed = options.license === "UNLICENSED";
 
-  const updaterDeps = options.tauriUpdater
+  const updaterDeps = enableUpdater
     ? `tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
 `
     : "";
 
+  const licenseSection = isUnlicensed
+    ? `publish = false
+license-file = "../LICENSE"`
+    : `license = "${escapeTomlString(options.license)}"`;
+
   const cargoToml = `[package]
-name = "${options.name}"
-version = "${options.version}"
-description = "${options.description}"
+name = "${escapeTomlString(options.name)}"
+version = "${escapeTomlString(options.version)}"
+description = "${escapeTomlString(options.description)}"
 authors = ["ANKRED"]
-license = "${options.license}"
-repository = "https://github.com/${options.githubOwner}/${options.name}.git"
+${licenseSection}
+repository = "https://github.com/${escapeTomlString(options.githubOwner)}/${escapeTomlString(options.name)}.git"
 edition = "2024"
 rust-version = "${DEFAULT_VERSIONS.rustVersion}"
 
@@ -85,7 +99,14 @@ strip = true
     },
     bundle: {
       active: true,
-      createUpdaterArtifacts: options.tauriUpdater,
+      createUpdaterArtifacts: enableUpdater,
+      icon: [
+        "icons/32x32.png",
+        "icons/128x128.png",
+        "icons/128x128@2x.png",
+        "icons/icon.icns",
+        "icons/icon.ico",
+      ],
       targets: ["nsis", "deb", "rpm", "appimage"],
       category: "Utility",
       shortDescription: options.description,
@@ -104,10 +125,10 @@ strip = true
     },
   };
 
-  if (options.tauriUpdater) {
+  if (enableUpdater) {
     tauriConf.plugins = {
       updater: {
-        pubkey: "",
+        pubkey: trimmedPubkey,
         endpoints: [
           `https://github.com/${options.githubOwner}/${options.name}/releases/latest/download/latest.json`,
         ],
@@ -134,7 +155,7 @@ strip = true
     permissions: [
       "core:default",
       "opener:default",
-      ...(options.tauriUpdater ? ["updater:default", "process:default"] : []),
+      ...(enableUpdater ? ["updater:default", "process:default"] : []),
     ],
   };
 
@@ -146,7 +167,7 @@ fn main() {
 }
 `;
 
-  const updaterPluginSetup = options.tauriUpdater
+  const updaterPluginSetup = enableUpdater
     ? `        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
 `
@@ -199,6 +220,9 @@ pub struct AppStatus {
 }
 `;
 
+  const escapedTitleRust = escapeRustString(options.appTitle);
+  const escapedVersionRust = escapeRustString(options.version);
+
   const servicesRs = `use crate::error::AppError;
 use crate::models::AppStatus;
 
@@ -219,9 +243,9 @@ mod tests {
 
     #[test]
     fn builds_valid_status() {
-        let status = build_app_status("${options.appTitle}", "${options.version}")
+        let status = build_app_status("${escapedTitleRust}", "${escapedVersionRust}")
             .expect("valid status");
-        assert_eq!(status.app_name, "${options.appTitle}");
+        assert_eq!(status.app_name, "${escapedTitleRust}");
     }
 }
 `;
@@ -233,46 +257,33 @@ use crate::services;
 /// アプリの基本ステータスを取得する薄い窓口コマンド
 #[tauri::command]
 pub fn get_app_status() -> Result<AppStatus, AppError> {
-    services::build_app_status("${options.appTitle}", env!("CARGO_PKG_VERSION"))
+    services::build_app_status("${escapedTitleRust}", env!("CARGO_PKG_VERSION"))
 }
 `;
 
-  const signingEnv = options.tauriUpdater
-    ? `          TAURI_SIGNING_PRIVATE_KEY: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-`
-    : "";
-
-  const releaseYml = `name: Release ${options.appTitle}
+  const ciYml = `name: CI
 
 on:
   push:
+    branches:
+      - prime
     tags:
       - "v*"
+  pull_request:
+    branches:
+      - prime
   workflow_dispatch:
-    inputs:
-      prerelease:
-        description: "Pre-release として公開する"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
     name: Verify (Frontend & Rust)
     runs-on: ubuntu-22.04
-    outputs:
-      tag_name: \${{ steps.release_meta.outputs.tag_name }}
-      is_prerelease: \${{ steps.release_meta.outputs.is_prerelease }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
 
       - name: Install Linux dependencies
         run: |
@@ -304,34 +315,11 @@ jobs:
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
-      - name: Resolve release tag and prerelease flag
-        id: release_meta
-        shell: bash
-        env:
-          INPUT_PRERELEASE: \${{ inputs.prerelease }}
-        run: |
-          if [[ "\${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG_NAME="\${GITHUB_REF_NAME}"
-          else
-            PKG_VER=\$(bun -e 'const pkg = await Bun.file("package.json").json(); console.log(pkg.version);')
-            TAG_NAME="v\${PKG_VER}"
-            if ! git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null; then
-              echo "::error::公開対象の Git タグ \${TAG_NAME} が見つかりません。先にタグを作成して push してください。" >&2
-              exit 1
-            fi
-          fi
-
-          if [[ "\${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            IS_PRE="\${INPUT_PRERELEASE}"
-          else
-            IS_PRE=\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")
-          fi
-
-          echo "tag_name=\${TAG_NAME}" >> "\$GITHUB_OUTPUT"
-          echo "is_prerelease=\${IS_PRE}" >> "\$GITHUB_OUTPUT"
-
-      - name: Frontend type, Svelte & format check
+      - name: Frontend type, lint & format check
         run: bun run check:ci
+
+      - name: Frontend production build
+        run: bun run build
 
       - name: Rust format, clippy, and unit tests
         working-directory: src-tauri
@@ -339,10 +327,174 @@ jobs:
           cargo fmt --check
           cargo clippy -- -D warnings
           cargo test
+`;
+
+  const signingEnv = enableUpdater
+    ? `          TAURI_SIGNING_PRIVATE_KEY: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+`
+    : "";
+
+  const privateGuardStep = isUnlicensed
+    ? `      - name: Verify repository is private (UNLICENSED guard)
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IS_PRIVATE="\$(gh api "/repos/\${GITHUB_REPOSITORY}" --jq '.private')"
+          if [ "\${IS_PRIVATE}" != "true" ]; then
+            echo "::error::UNLICENSED リポジトリが Public になっています。リリースを緊急中止します。" >&2
+            exit 1
+          fi
+
+`
+    : "";
+
+  const releaseYml = `name: ${escapeYamlDoubleQuoted(`Release ${options.appTitle}`)}
+
+on:
+  push:
+    branches:
+      - prime
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "プレリリース判定モード"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify (Frontend & Rust)
+    runs-on: ubuntu-22.04
+    outputs:
+      should_release: \${{ steps.release_meta.outputs.should_release }}
+      tag_name: \${{ steps.release_meta.outputs.tag_name }}
+      is_prerelease: \${{ steps.release_meta.outputs.is_prerelease }}
+    steps:
+${privateGuardStep}      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Resolve release tag and prerelease flag
+        id: release_meta
+        shell: bash
+        env:
+          INPUT_PRERELEASE: \${{ inputs.prerelease }}
+        run: |
+          SHOULD_RELEASE="true"
+          CREATE_TAG="false"
+
+          if [[ "\${GITHUB_EVENT_NAME}" == "push" && "\${GITHUB_REF}" == "refs/heads/prime" ]]; then
+            PKG_VER="\$(bun -e 'const pkg = await Bun.file("package.json").json(); console.log(String(pkg.version ?? "").trim());')"
+            if [[ -z "\${PKG_VER}" ]]; then
+              echo "::error::package.json からバージョンを取得できませんでした。" >&2
+              exit 1
+            fi
+            TAG_NAME="v\${PKG_VER}"
+            IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
+            if [[ "\${IS_PRE}" != "true" ]]; then
+              echo "Not a prerelease version on prime; skipping release."
+              SHOULD_RELEASE="false"
+            elif git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null 2>&1; then
+              echo "Tag \${TAG_NAME} already exists; skipping release."
+              SHOULD_RELEASE="false"
+            else
+              CREATE_TAG="true"
+            fi
+          elif [[ "\${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG_NAME="\${GITHUB_REF_NAME}"
+            IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
+          else
+            PKG_VER="\$(bun -e 'const pkg = await Bun.file("package.json").json(); console.log(String(pkg.version ?? "").trim());')"
+            TAG_NAME="v\${PKG_VER}"
+            if ! git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null 2>&1; then
+              echo "::error::公開対象の Git タグ \${TAG_NAME} が見つかりません。先にタグを作成して push してください。" >&2
+              exit 1
+            fi
+            if [[ "\${INPUT_PRERELEASE}" == "true" || "\${INPUT_PRERELEASE}" == "false" ]]; then
+              IS_PRE="\${INPUT_PRERELEASE}"
+            else
+              IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
+            fi
+          fi
+
+          echo "should_release=\${SHOULD_RELEASE}" >> "\$GITHUB_OUTPUT"
+          echo "create_tag=\${CREATE_TAG}" >> "\$GITHUB_OUTPUT"
+          echo "tag_name=\${TAG_NAME:-}" >> "\$GITHUB_OUTPUT"
+          echo "is_prerelease=\${IS_PRE:-false}" >> "\$GITHUB_OUTPUT"
+
+      - name: Install Linux dependencies
+        if: steps.release_meta.outputs.should_release == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \\
+            libwebkit2gtk-4.1-dev \\
+            libayatana-appindicator3-dev \\
+            librsvg2-dev \\
+            patchelf \\
+            libssl-dev \\
+            libgtk-3-dev \\
+            build-essential
+
+      - name: Setup Rust stable
+        if: steps.release_meta.outputs.should_release == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Rust cache
+        if: steps.release_meta.outputs.should_release == 'true'
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Frontend type, Svelte & format check
+        if: steps.release_meta.outputs.should_release == 'true'
+        run: bun run check:ci
+
+      - name: Rust format, clippy, and unit tests
+        if: steps.release_meta.outputs.should_release == 'true'
+        working-directory: src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy -- -D warnings
+          cargo test
+
+      - name: Create and push prerelease tag on prime merge
+        if: steps.release_meta.outputs.should_release == 'true' && steps.release_meta.outputs.create_tag == 'true'
+        shell: bash
+        env:
+          TAG_NAME: \${{ steps.release_meta.outputs.tag_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "\${TAG_NAME}" -m "Release \${TAG_NAME}"
+          git push origin "refs/tags/\${TAG_NAME}"
 
   create-draft:
     name: Create Draft Release
     needs: verify
+    if: needs.verify.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     outputs:
       release_id: \${{ steps.draft_release.outputs.release_id }}
@@ -368,7 +520,7 @@ jobs:
           GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: \${{ needs.verify.outputs.tag_name }}
           IS_PRERELEASE: \${{ needs.verify.outputs.is_prerelease }}
-          APP_TITLE: ${JSON.stringify(options.appTitle)}
+          APP_TITLE: ${escapeYamlDoubleQuoted(options.appTitle)}
         run: |
           set -euo pipefail
           NOTES_FILE="\$(mktemp)"
@@ -420,6 +572,7 @@ jobs:
   publish-tauri:
     name: Build & Publish (\${{ matrix.label }})
     needs: [verify, create-draft]
+    if: needs.verify.outputs.should_release == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -482,12 +635,13 @@ ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
           tagName: \${{ needs.verify.outputs.tag_name }}
           releaseDraft: true
           prerelease: \${{ needs.verify.outputs.is_prerelease == 'true' }}
-          includeUpdaterJson: ${options.tauriUpdater}
+          includeUpdaterJson: ${enableUpdater}
           args: \${{ matrix.args }}
 
   finalize-release:
     name: Publish GitHub Release
     needs: [verify, create-draft, publish-tauri]
+    if: needs.verify.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Publish draft release
@@ -516,6 +670,8 @@ ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
     { path: "src-tauri/src/models/mod.rs", content: modelsRs },
     { path: "src-tauri/src/services/mod.rs", content: servicesRs },
     { path: "src-tauri/src/commands/mod.rs", content: commandsRs },
+    ...generateDefaultTauriIcons(),
+    { path: ".github/workflows/ci.yml", content: ciYml },
     { path: ".github/workflows/release.yml", content: releaseYml },
   ];
 }

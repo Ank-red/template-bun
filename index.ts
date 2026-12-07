@@ -1,3 +1,12 @@
+export {
+  escapeHtml,
+  escapeHtmlAttr,
+  escapeJsString,
+  escapeRustString,
+  escapeTomlString,
+  escapeYamlDoubleQuoted,
+  sanitizeSingleLine,
+} from "./tools/escape.ts";
 export { generateScaffoldFiles } from "./tools/generator.ts";
 export {
   buildDefaultOptions,
@@ -5,6 +14,12 @@ export {
   runInteractiveWizard,
   type ParsedCliArgs,
 } from "./tools/prompt.ts";
+export {
+  encodeIcnsFromPng128,
+  encodeIcoFromPng,
+  encodeRgbaPng,
+  generateDefaultTauriIcons,
+} from "./tools/tauriIcons.ts";
 export {
   DEFAULT_VERSIONS,
   normalizeProjectName,

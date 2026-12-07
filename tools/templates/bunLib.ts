@@ -1,3 +1,4 @@
+import { escapeJsString } from "../escape.ts";
 import {
   DEFAULT_VERSIONS,
   type GeneratedFile,
@@ -11,6 +12,7 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
   const isTs = options.language === "ts";
   const ext = isTs ? "ts" : "js";
   const useTypeCheck = isTs || options.jsCheckJs;
+  const isUnlicensed = options.license === "UNLICENSED";
 
   const checkCmd = useTypeCheck
     ? "bun check --no-script && bun fmt"
@@ -116,11 +118,12 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
       content: `${JSON.stringify(tsconfig, null, 2)}\n`,
     });
   } else if (options.jsCheckJs) {
-    const jsconfig = {
+    const tsconfig = {
       compilerOptions: {
         lib: ["ESNext"],
         target: "ESNext",
         module: "Preserve",
+        moduleDetection: "force",
         moduleResolution: "bundler",
         allowJs: true,
         checkJs: true,
@@ -131,8 +134,8 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
       },
     };
     files.push({
-      path: "jsconfig.json",
-      content: `${JSON.stringify(jsconfig, null, 2)}\n`,
+      path: "tsconfig.json",
+      content: `${JSON.stringify(tsconfig, null, 2)}\n`,
     });
   }
 
@@ -161,16 +164,19 @@ export function formatGreeting(target) {
   const cliContent = `#!/usr/bin/env bun
 import { formatGreeting } from "./tools/hello.${ext}";
 
-const target = Bun.argv[2] ?? "${options.appTitle}";
+const target = Bun.argv[2] ?? ${escapeJsString(options.appTitle)};
 console.log(formatGreeting(target));
 `;
+
+  const escapedNameJs = escapeJsString(options.name);
+  const escapedGreetingJs = escapeJsString(`Hello, ${options.name}!`);
 
   const testContent = `import { describe, expect, test } from "bun:test";
 import { formatGreeting } from "../tools/hello.${ext}";
 
 describe("formatGreeting", () => {
   test("指定した名前で挨拶文字列を生成する", () => {
-    expect(formatGreeting("${options.name}")).toBe("Hello, ${options.name}!");
+    expect(formatGreeting(${escapedNameJs})).toBe(${escapedGreetingJs});
     expect(formatGreeting("   ")).toBe("Hello, world!");
   });
 });
@@ -188,6 +194,9 @@ on:
     branches:
       - prime
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -212,19 +221,39 @@ jobs:
         run: bun test
 `;
 
+  const privateGuardStep = isUnlicensed
+    ? `      - name: Verify repository is private (UNLICENSED guard)
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          IS_PRIVATE="\$(gh api "/repos/\${GITHUB_REPOSITORY}" --jq '.private')"
+          if [ "\${IS_PRIVATE}" != "true" ]; then
+            echo "::error::UNLICENSED リポジトリが Public になっています。リリースを緊急中止します。" >&2
+            exit 1
+          fi
+
+`
+    : "";
+
   const releaseYml = `name: Release
 
 on:
   push:
+    branches:
+      - prime
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       prerelease:
-        description: "プレリリースとして公開する"
+        description: "プレリリース判定モード"
         required: false
-        default: false
-        type: boolean
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
   contents: write
@@ -233,7 +262,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+${privateGuardStep}      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -260,20 +289,40 @@ jobs:
           REF_NAME: \${{ github.ref_name }}
           INPUT_PRERELEASE: \${{ inputs.prerelease }}
         run: |
-          if [ "\${EVENT_NAME}" = "push" ]; then
+          if [ "\${EVENT_NAME}" = "push" ] && [ "\${GITHUB_REF}" = "refs/heads/prime" ]; then
+            VER="\$(bun -e 'const pkg = await Bun.file("package.json").json(); console.log(String(pkg.version ?? "").trim());')"
+            if [ -z "\${VER}" ]; then
+              echo "::error::package.json からバージョンを取得できませんでした。" >&2
+              exit 1
+            fi
+            TAG_NAME="v\${VER}"
+            IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
+            if [ "\${IS_PRE}" != "true" ]; then
+              echo "Not a prerelease version on prime; skipping."
+              exit 0
+            fi
+            if git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null 2>&1; then
+              echo "Tag \${TAG_NAME} already exists; skipping."
+              exit 0
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "\${TAG_NAME}" -m "Release \${TAG_NAME}"
+            git push origin "refs/tags/\${TAG_NAME}"
+          elif [ "\${EVENT_NAME}" = "push" ]; then
             TAG_NAME="\${REF_NAME}"
+            IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
           else
             TAG_NAME="\$(git describe --tags --abbrev=0 2>/dev/null || true)"
             if [ -z "\${TAG_NAME}" ]; then
               echo "::error::公開対象の Git タグが見つかりません。先に v* タグを作成して push してください。" >&2
               exit 1
             fi
-          fi
-
-          if [ "\${EVENT_NAME}" = "workflow_dispatch" ]; then
-            IS_PRE="\${INPUT_PRERELEASE}"
-          else
-            IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
+            if [ "\${INPUT_PRERELEASE}" = "true" ] || [ "\${INPUT_PRERELEASE}" = "false" ]; then
+              IS_PRE="\${INPUT_PRERELEASE}"
+            else
+              IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
+            fi
           fi
 
           NOTES_FILE="\$(mktemp)"
