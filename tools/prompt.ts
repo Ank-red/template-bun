@@ -39,6 +39,208 @@ const VALID_DEPLOYS: readonly WebDeployTarget[] = [
   "ci-only",
 ];
 
+const VALUE_OPTIONS = new Set([
+  "--type",
+  "--lang",
+  "--framework",
+  "--ui",
+  "--deploy",
+  "--identifier",
+  "--title",
+  "--description",
+  "--version",
+  "--license",
+  "--owner",
+]);
+
+const WINDOWS_RESERVED_NAMES = new Set([
+  "con",
+  "prn",
+  "aux",
+  "nul",
+  "com1",
+  "com2",
+  "com3",
+  "com4",
+  "com5",
+  "com6",
+  "com7",
+  "com8",
+  "com9",
+  "lpt1",
+  "lpt2",
+  "lpt3",
+  "lpt4",
+  "lpt5",
+  "lpt6",
+  "lpt7",
+  "lpt8",
+  "lpt9",
+]);
+
+const RUST_2024_KEYWORDS = new Set([
+  "gen",
+  "fn",
+  "mod",
+  "crate",
+  "super",
+  "self",
+  "async",
+  "await",
+  "match",
+  "type",
+  "impl",
+  "struct",
+  "enum",
+  "trait",
+  "pub",
+  "use",
+  "let",
+  "mut",
+  "const",
+  "static",
+  "unsafe",
+  "extern",
+  "where",
+  "return",
+  "break",
+  "continue",
+  "if",
+  "else",
+  "for",
+  "in",
+  "while",
+  "loop",
+  "move",
+  "ref",
+  "as",
+  "dyn",
+  "true",
+  "false",
+]);
+
+const KNOWN_LICENSES = new Set([
+  "GPL-3.0-only",
+  "MPL-2.0 OR GPL-3.0-only",
+  "MIT",
+  "Apache-2.0",
+  "BSD-3-Clause",
+  "ISC",
+  "UNLICENSED",
+]);
+
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/;
+const SAFE_SPDX_PATTERN = /^[A-Za-z0-9.+ -]+$/;
+const MAX_LICENSE_LENGTH = 64;
+const GITHUB_OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+const TAURI_IDENTIFIER_PATTERN =
+  /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)+$/;
+
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function validateProjectName(raw: string): string {
+  if (hasControlChars(raw)) {
+    throw new Error(`プロジェクト名に制御文字は使用できません: "${raw}"`);
+  }
+  const name = normalizeProjectName(raw);
+  const snake = name.replace(/-/g, "_");
+  if (WINDOWS_RESERVED_NAMES.has(name) || WINDOWS_RESERVED_NAMES.has(snake)) {
+    throw new Error(
+      `Windows デバイス予約名はプロジェクト名に使用できません: "${name}"`,
+    );
+  }
+  if (RUST_2024_KEYWORDS.has(name) || RUST_2024_KEYWORDS.has(snake)) {
+    throw new Error(
+      `Rust 2024 予約キーワードはプロジェクト名に使用できません: "${name}"`,
+    );
+  }
+  return name;
+}
+
+function validateSingleLineText(raw: string, fieldName: string): string {
+  if (hasControlChars(raw)) {
+    throw new Error(`${fieldName} に制御文字は使用できません: "${raw}"`);
+  }
+  const value = raw.trim();
+  if (value.length === 0) {
+    throw new Error(`${fieldName} に空文字は指定できません`);
+  }
+  return value;
+}
+
+function validateVersion(raw: string): string {
+  if (hasControlChars(raw)) {
+    throw new Error(`version に制御文字は使用できません: "${raw}"`);
+  }
+  const value = raw.trim();
+  if (!SEMVER_PATTERN.test(value)) {
+    throw new Error(
+      `有効な SemVer 形式で version を指定してください（例: 1.0.0-pre.1）: "${raw}"`,
+    );
+  }
+  return value;
+}
+
+function validateLicense(raw: string): string {
+  if (hasControlChars(raw) || /['"`]/.test(raw)) {
+    throw new Error(
+      `license に制御文字・改行・クォートは使用できません: "${raw}"`,
+    );
+  }
+  const value = raw.trim();
+  if (
+    value.length === 0 ||
+    value.length > MAX_LICENSE_LENGTH ||
+    (!KNOWN_LICENSES.has(value) && !SAFE_SPDX_PATTERN.test(value))
+  ) {
+    throw new Error(
+      `有効な SPDX ライセンス表現を指定してください（空白のみ不可・64文字以内）: "${raw}"`,
+    );
+  }
+  return value;
+}
+
+function validateGithubOwner(raw: string): string {
+  if (hasControlChars(raw)) {
+    throw new Error(`githubOwner に制御文字は使用できません: "${raw}"`);
+  }
+  const value = raw.trim();
+  if (!GITHUB_OWNER_PATTERN.test(value)) {
+    throw new Error(
+      `有効な GitHub オーナー名を指定してください（英数字とハイフン、先頭・末尾ハイフン不可、最大39文字）: "${raw}"`,
+    );
+  }
+  return value;
+}
+
+function validateTauriIdentifier(raw: string): string {
+  if (hasControlChars(raw)) {
+    throw new Error(`tauriIdentifier に制御文字は使用できません: "${raw}"`);
+  }
+  const value = raw.trim();
+  if (!TAURI_IDENTIFIER_PATTERN.test(value)) {
+    throw new Error(
+      `有効な逆ドメイン形式で tauriIdentifier を指定してください（例: city.machibayashi.sample-app）: "${raw}"`,
+    );
+  }
+  for (const segment of value.split(".")) {
+    if (WINDOWS_RESERVED_NAMES.has(segment.toLowerCase())) {
+      throw new Error(
+        `tauriIdentifier のセグメントに Windows デバイス予約名は使用できません: "${segment}"`,
+      );
+    }
+  }
+  return value;
+}
+
 function assertChoice<T extends string>(
   value: string,
   valid: readonly T[],
@@ -61,96 +263,114 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   let force = false;
   let yes = false;
   let help = false;
+  let endOfOptions = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (!arg) continue;
 
-    if (arg === "--help" || arg === "-h") {
-      help = true;
-      continue;
-    }
-    if (arg === "--yes" || arg === "-y") {
-      yes = true;
-      continue;
-    }
-    if (arg === "--force") {
-      force = true;
-      continue;
-    }
-    if (arg === "--updater") {
-      overrides.tauriUpdater = true;
-      continue;
-    }
-    if (arg === "--no-updater") {
-      overrides.tauriUpdater = false;
-      continue;
-    }
-    if (arg === "--check-js") {
-      overrides.jsCheckJs = true;
-      continue;
-    }
-    if (arg === "--no-check-js") {
-      overrides.jsCheckJs = false;
-      continue;
-    }
-    if (arg === "--no-common-docs") {
-      overrides.useCommonDocs = false;
-      continue;
-    }
-    if (arg === "--no-git") {
-      overrides.initGit = false;
-      continue;
-    }
-    if (arg === "--no-install") {
-      overrides.installDeps = false;
-      continue;
+    if (!endOfOptions) {
+      if (arg === "--") {
+        endOfOptions = true;
+        continue;
+      }
+      if (arg === "--help" || arg === "-h") {
+        help = true;
+        continue;
+      }
+      if (arg === "--yes" || arg === "-y") {
+        yes = true;
+        continue;
+      }
+      if (arg === "--force") {
+        force = true;
+        continue;
+      }
+      if (arg === "--updater") {
+        overrides.tauriUpdater = true;
+        continue;
+      }
+      if (arg === "--no-updater") {
+        overrides.tauriUpdater = false;
+        continue;
+      }
+      if (arg === "--check-js") {
+        overrides.jsCheckJs = true;
+        continue;
+      }
+      if (arg === "--no-check-js") {
+        overrides.jsCheckJs = false;
+        continue;
+      }
+      if (arg === "--no-common-docs") {
+        overrides.useCommonDocs = false;
+        continue;
+      }
+      if (arg === "--no-git") {
+        overrides.initGit = false;
+        continue;
+      }
+      if (arg === "--no-install") {
+        overrides.installDeps = false;
+        continue;
+      }
+
+      if (arg.startsWith("--")) {
+        if (!VALUE_OPTIONS.has(arg)) {
+          throw new Error(`未対応のオプションです: ${arg}`);
+        }
+        const next = argv[i + 1];
+        if (next === undefined || next.startsWith("--")) {
+          throw new Error(`オプション ${arg} の値が指定されていません`);
+        }
+        i++;
+        switch (arg) {
+          case "--type":
+            overrides.projectType = assertChoice(next, VALID_TYPES, arg);
+            break;
+          case "--lang":
+            overrides.language = assertChoice(next, VALID_LANGS, arg);
+            break;
+          case "--framework":
+            overrides.framework = assertChoice(next, VALID_FRAMEWORKS, arg);
+            break;
+          case "--ui":
+            overrides.ui = assertChoice(next, VALID_UIS, arg);
+            break;
+          case "--deploy":
+            overrides.webDeploy = assertChoice(next, VALID_DEPLOYS, arg);
+            break;
+          case "--identifier":
+            overrides.tauriIdentifier = validateTauriIdentifier(next);
+            break;
+          case "--title":
+            overrides.appTitle = validateSingleLineText(next, "appTitle");
+            break;
+          case "--description":
+            overrides.description = validateSingleLineText(next, "description");
+            break;
+          case "--version":
+            overrides.version = validateVersion(next);
+            break;
+          case "--license":
+            overrides.license = validateLicense(next);
+            break;
+          case "--owner":
+            overrides.githubOwner = validateGithubOwner(next);
+            break;
+          default:
+            throw new Error(`未対応のオプションです: ${arg}`);
+        }
+        continue;
+      }
+
+      if (arg.startsWith("-")) {
+        throw new Error(`未対応のオプションです: ${arg}`);
+      }
     }
 
-    if (arg.startsWith("--")) {
-      const next = argv[i + 1];
-      if (next === undefined || next.startsWith("--")) {
-        throw new Error(`オプション ${arg} の値が指定されていません`);
-      }
-      i++;
-      switch (arg) {
-        case "--type":
-          overrides.projectType = assertChoice(next, VALID_TYPES, arg);
-          break;
-        case "--lang":
-          overrides.language = assertChoice(next, VALID_LANGS, arg);
-          break;
-        case "--framework":
-          overrides.framework = assertChoice(next, VALID_FRAMEWORKS, arg);
-          break;
-        case "--ui":
-          overrides.ui = assertChoice(next, VALID_UIS, arg);
-          break;
-        case "--deploy":
-          overrides.webDeploy = assertChoice(next, VALID_DEPLOYS, arg);
-          break;
-        case "--identifier":
-          overrides.tauriIdentifier = next.trim();
-          break;
-        case "--title":
-          overrides.appTitle = next.trim();
-          break;
-        case "--description":
-          overrides.description = next.trim();
-          break;
-        case "--version":
-          overrides.version = next.trim();
-          break;
-        case "--license":
-          overrides.license = next.trim();
-          break;
-        case "--owner":
-          overrides.githubOwner = next.trim();
-          break;
-        default:
-          throw new Error(`未対応のオプションです: ${arg}`);
-      }
-      continue;
+    if (hasControlChars(arg)) {
+      throw new Error(`出力先ディレクトリに制御文字は使用できません: "${arg}"`);
     }
 
     if (!targetDir) {
@@ -170,23 +390,47 @@ export function buildDefaultOptions(
   rawName: string,
   overrides: Partial<ScaffoldOptions> = {},
 ): ScaffoldOptions {
-  const name = normalizeProjectName(overrides.name ?? rawName);
+  const name = validateProjectName(overrides.name ?? rawName);
+  const appTitle =
+    overrides.appTitle !== undefined
+      ? validateSingleLineText(overrides.appTitle, "appTitle")
+      : toAppTitle(name);
+  const description =
+    overrides.description !== undefined
+      ? validateSingleLineText(overrides.description, "description")
+      : `${toAppTitle(name)} プロジェクト`;
+  const version =
+    overrides.version !== undefined
+      ? validateVersion(overrides.version)
+      : "1.0.0-pre.1";
+  const license =
+    overrides.license !== undefined
+      ? validateLicense(overrides.license)
+      : "GPL-3.0-only";
+  const githubOwner =
+    overrides.githubOwner !== undefined
+      ? validateGithubOwner(overrides.githubOwner)
+      : "Ank-red";
+  const defaultTauriSegment = /^[0-9]/.test(name) ? `app-${name}` : name;
+  const tauriIdentifier =
+    overrides.tauriIdentifier !== undefined
+      ? validateTauriIdentifier(overrides.tauriIdentifier)
+      : validateTauriIdentifier(`city.machibayashi.${defaultTauriSegment}`);
+
   return {
     name,
-    appTitle: overrides.appTitle?.trim() || toAppTitle(name),
-    description:
-      overrides.description?.trim() || `${toAppTitle(name)} プロジェクト`,
-    version: overrides.version?.trim() || "1.0.0-pre.1",
-    license: overrides.license?.trim() || "GPL-3.0-only",
-    githubOwner: overrides.githubOwner?.trim() || "Ank-red",
+    appTitle,
+    description,
+    version,
+    license,
+    githubOwner,
     projectType: overrides.projectType ?? "web",
     language: overrides.language ?? "ts",
     framework: overrides.framework ?? "svelte-vite",
     ui: overrides.ui ?? "beercss",
     webDeploy: overrides.webDeploy ?? "cloudflare-pages",
-    tauriIdentifier:
-      overrides.tauriIdentifier?.trim() || `city.machibayashi.${name}`,
-    tauriUpdater: overrides.tauriUpdater ?? true,
+    tauriIdentifier,
+    tauriUpdater: overrides.tauriUpdater ?? false,
     jsCheckJs: overrides.jsCheckJs ?? true,
     useCommonDocs: overrides.useCommonDocs ?? true,
     initGit: overrides.initGit ?? true,
@@ -202,12 +446,21 @@ export async function runInteractiveWizard(
 ): Promise<{ targetDir: string; options: ScaffoldOptions }> {
   const rl = createInterface({ input: stdin, output: stdout });
 
-  const askText = async (
+  const askValidatedText = async (
     label: string,
     defaultValue: string,
+    validate: (value: string) => string,
   ): Promise<string> => {
-    const answer = (await rl.question(`${label} [${defaultValue}]: `)).trim();
-    return answer || defaultValue;
+    while (true) {
+      const raw = await rl.question(`${label} [${defaultValue}]: `);
+      const candidate =
+        raw.trim() === "" && !hasControlChars(raw) ? defaultValue : raw;
+      try {
+        return validate(candidate);
+      } catch (err) {
+        console.log(`  ⚠️ ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
   };
 
   const askBool = async (
@@ -255,11 +508,32 @@ export async function runInteractiveWizard(
   try {
     console.log("\n=== ANKRED プロジェクト作成ウィザード ===\n");
 
+    const validateTargetDirInput = (rawDir: string): string => {
+      if (hasControlChars(rawDir)) {
+        throw new Error(
+          `出力先ディレクトリ名に制御文字は使用できません: "${rawDir}"`,
+        );
+      }
+      const trimmed = rawDir.trim();
+      if (trimmed.length === 0) {
+        throw new Error("出力先ディレクトリ名に空文字は指定できません");
+      }
+      validateProjectName(path.basename(path.resolve(trimmed)));
+      return trimmed;
+    };
+
     const targetDirInput =
-      initial.targetDir ?? (await askText("出力先ディレクトリ名", "my-app"));
-    const baseName = normalizeProjectName(
+      initial.targetDir !== undefined
+        ? validateTargetDirInput(initial.targetDir)
+        : await askValidatedText(
+            "出力先ディレクトリ名",
+            "my-app",
+            validateTargetDirInput,
+          );
+    const baseName = validateProjectName(
       path.basename(path.resolve(targetDirInput)),
     );
+
     const defaults = buildDefaultOptions(baseName, initial.overrides);
 
     const projectType =
@@ -346,9 +620,10 @@ export async function runInteractiveWizard(
 
     if (projectType === "tauri") {
       if (!initial.overrides.tauriIdentifier) {
-        tauriIdentifier = await askText(
+        tauriIdentifier = await askValidatedText(
           "\nTauri identifier",
           defaults.tauriIdentifier,
+          validateTauriIdentifier,
         );
       }
       if (initial.overrides.tauriUpdater === undefined) {
@@ -361,13 +636,23 @@ export async function runInteractiveWizard(
 
     const appTitle =
       initial.overrides.appTitle ??
-      (await askText("\nアプリ／プロジェクト表示名", defaults.appTitle));
+      (await askValidatedText(
+        "\nアプリ／プロジェクト表示名",
+        defaults.appTitle,
+        (value) => validateSingleLineText(value, "appTitle"),
+      ));
     const description =
       initial.overrides.description ??
-      (await askText("説明文", defaults.description));
+      (await askValidatedText("説明文", defaults.description, (value) =>
+        validateSingleLineText(value, "description"),
+      ));
     const version =
       initial.overrides.version ??
-      (await askText("初期バージョン (SemVer)", defaults.version));
+      (await askValidatedText(
+        "初期バージョン (SemVer)",
+        defaults.version,
+        validateVersion,
+      ));
     const useCommonDocs =
       initial.overrides.useCommonDocs ??
       (await askBool(
@@ -389,8 +674,7 @@ export async function runInteractiveWizard(
             defaults.installDeps,
           )));
 
-    const options: ScaffoldOptions = {
-      name: baseName,
+    const options = buildDefaultOptions(baseName, {
       appTitle,
       description,
       version,
@@ -407,7 +691,7 @@ export async function runInteractiveWizard(
       useCommonDocs,
       initGit,
       installDeps,
-    };
+    });
 
     console.log("\n--- 生成内容の確認 ---");
     console.log(`  出力先      : ${path.resolve(targetDirInput)}`);
