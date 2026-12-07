@@ -1,5 +1,17 @@
 # 更新履歴
 
+## [1.0.0-pre.3] - 2026-12-07
+
+### 🛠️ 変更・改善
+
+- Cloudflare Pages の wrangler.toml を pages_build_output_dir 形式へ更新 ([`0fbd3f0`](https://github.com/Ank-red/template-bun/commit/0fbd3f0))
+- 生成 Cargo.toml へ rust-version 1.90 を統一追加 ([`170e1d5`](https://github.com/Ank-red/template-bun/commit/170e1d5))
+
+### 🐛 修正
+
+- JS (checkJs) と svelte-vite 選択時に @tsconfig/svelte 依存を含めるよう修正 ([`e9ccd3b`](https://github.com/Ank-red/template-bun/commit/e9ccd3b))
+- Tauri 既定 CSP の設定と release.yml の Draft 二重作成レースを修正 ([`5f8c434`](https://github.com/Ank-red/template-bun/commit/5f8c434))
+
 ## [1.0.0-pre.2] - 2026-12-07
 
 ### ✨ 追加

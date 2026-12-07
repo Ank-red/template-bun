@@ -2,7 +2,7 @@
   "name": "@ankred/template-bun",
   "appTitle": "ANKRED Template Bun",
   "private": true,
-  "version": "1.0.0-pre.2",
+  "version": "1.0.0-pre.3",
   "type": "module",
   "description": "ANKRED 新規プロジェクト向け対話型スキャフォールドテンプレート（Web / Tauri v2 / Bun CLI・ライブラリ / Pure Rust）",
   "main": "./index.ts",
