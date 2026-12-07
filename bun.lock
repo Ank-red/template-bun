@@ -5,13 +5,13 @@
     "": {
       "name": "@ankred/template-bun",
       "devDependencies": {
-        "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.4",
+        "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.5",
         "@types/bun": "^1.4.5",
       },
     },
   },
   "packages": {
-    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@github:Ank-red/toolkit-dev#5ee8226", { "bin": { "ank-dev": "./cli.ts", "ank-release": "./tools/release.ts", "ank-context": "./tools/context.ts", "ank-release-notes": "./tools/releaseNotes.ts", "ank-changelog": "./tools/changelog.ts", "ank-update": "./tools/update.ts" } }, "Ank-red-toolkit-dev-5ee8226", "sha512-3VHB/C6PvA6RYHr5r88OMI/8WxvoFx5gMpevuFJtljxnkOjWBcSeVhqoWGiwGSYNEC7y+2M/orfSbAhL2A/W5g=="],
+    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@github:Ank-red/toolkit-dev#0853e9f", { "bin": { "ank-dev": "./cli.ts", "ank-release": "./tools/release.ts", "ank-context": "./tools/context.ts", "ank-release-notes": "./tools/releaseNotes.ts", "ank-changelog": "./tools/changelog.ts", "ank-update": "./tools/update.ts" } }, "Ank-red-toolkit-dev-0853e9f", "sha512-Th5EPB9I8hXiMcJ6KJ5MZ5eXCalGCLxuNW9KlgYq38x6cxpCMYFpNElFUUugEfAKTA10JbsOoDr6lAJTgwBiFg=="],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
