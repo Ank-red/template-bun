@@ -10,7 +10,7 @@
 - 適用スタック規約:
   - [`../ankred-handler-one/standards/stack-bun-lib.md`](../ankred-handler-one/standards/stack-bun-lib.md)
 
-※単体リポジトリのみを開いており `../ankred-handler-one/` が存在しない場合は、本ファイルと [`README/CODING_STANDARDS.md`](./README/CODING_STANDARDS.md) に従って作業すること。
+※本リポジトリ単体での実装は **Processor（Undertaker）** として進め、横断的な仕様変更・共通化が必要な場合は **Handler One（PM）**（またはユーザー）へ報告すること。単体リポジトリのみを開いており `../ankred-handler-one/` が存在しない場合は、本ファイルと [`README/CODING_STANDARDS.md`](./README/CODING_STANDARDS.md) に従って作業すること。
 
 ## 2. プロジェクト概要・固有ドキュメント
 

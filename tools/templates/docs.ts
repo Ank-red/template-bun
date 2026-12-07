@@ -67,7 +67,7 @@ function buildAgentsMd(options: ScaffoldOptions): string {
 - 適用スタック規約:
 ${stackLinks.join("\n")}
 
-※単体リポジトリのみを開いており \`../ankred-handler-one/\` が存在しない場合は、本ファイルと [\`README/CODING_STANDARDS.md\`](./README/CODING_STANDARDS.md) に従って作業すること。`
+※本リポジトリ単体での実装は **Processor（Undertaker）** として進め、横断的な仕様変更・共通化が必要な場合は **Handler One（PM）**（またはユーザー）へ報告すること。単体リポジトリのみを開いており \`../ankred-handler-one/\` が存在しない場合は、本ファイルと [\`README/CODING_STANDARDS.md\`](./README/CODING_STANDARDS.md) に従って作業すること。`
     : `## 1. 開発・行動ルール
 
 - 外部の Linter / Formatter（ESLint / Biome / Prettier 等）を勝手に導入しない。

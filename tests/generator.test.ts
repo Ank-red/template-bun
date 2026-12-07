@@ -63,6 +63,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(getFile(files, "AGENTS.md")).toContain(
       "../ankred-handler-one/COMMON_AGENTS.md",
     );
+    expect(getFile(files, "AGENTS.md")).toContain("Handler One（PM）");
+    expect(getFile(files, "AGENTS.md")).toContain("Processor（Undertaker）");
   });
 
   test("web + sveltekit + ts + none + ci-only", () => {
@@ -280,5 +282,44 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     );
     expect(files.map((f) => f.path)).not.toContain("LICENSE");
     expect(getFile(files, "README.md")).toContain("`MIT`");
+  });
+
+  test("リポジトリ自身と全生成テンプレートに旧 ../docs/ 参照が残らず最新規約へ同期されている", async () => {
+    for (const relPath of [
+      "../AGENTS.md",
+      "../README.md",
+      "../README/CODING_STANDARDS.md",
+    ]) {
+      const content = await Bun.file(new URL(relPath, import.meta.url)).text();
+      expect(content).not.toContain("../docs/");
+      expect(content).toContain("../ankred-handler-one/");
+    }
+
+    const selfAgents = await Bun.file(
+      new URL("../AGENTS.md", import.meta.url),
+    ).text();
+    expect(selfAgents).toContain("Handler One（PM）");
+    expect(selfAgents).toContain("Processor（Undertaker）");
+
+    for (const projectType of [
+      "web",
+      "tauri",
+      "bun-lib",
+      "rust-crate",
+    ] as const) {
+      const files = generateScaffoldFiles(
+        buildDefaultOptions(`demo-docs-${projectType}`, { projectType }),
+      );
+      for (const file of files) {
+        expect(file.content).not.toContain("../docs/");
+      }
+      const agentsMd = getFile(files, "AGENTS.md");
+      expect(agentsMd).toContain("../ankred-handler-one/");
+      expect(agentsMd).toContain("Handler One（PM）");
+      expect(agentsMd).toContain("Processor（Undertaker）");
+      expect(getFile(files, "README/CODING_STANDARDS.md")).toContain(
+        "../ankred-handler-one/standards/common.md",
+      );
+    }
   });
 });
