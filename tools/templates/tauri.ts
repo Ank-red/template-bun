@@ -5,6 +5,10 @@ import {
   toRustCrateIdent,
 } from "../types.ts";
 
+/** Tauri v2 アプリ向けの既定最小権限 CSP */
+export const DEFAULT_TAURI_CSP =
+  "default-src 'self' ipc: http://ipc.localhost https://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost https://asset.localhost; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+
 /**
  * Tauri v2 バックエンド（`src-tauri/`）と統一リリースワークフローを生成する
  */
@@ -76,7 +80,7 @@ strip = true
         },
       ],
       security: {
-        csp: null,
+        csp: DEFAULT_TAURI_CSP,
       },
     },
     bundle: {
@@ -336,9 +340,86 @@ jobs:
           cargo clippy -- -D warnings
           cargo test
 
+  create-draft:
+    name: Create Draft Release
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: \${{ steps.draft_release.outputs.release_id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Create or update single draft release
+        id: draft_release
+        shell: bash
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: \${{ needs.verify.outputs.tag_name }}
+          IS_PRERELEASE: \${{ needs.verify.outputs.is_prerelease }}
+          APP_TITLE: ${JSON.stringify(options.appTitle)}
+        run: |
+          set -euo pipefail
+          NOTES_FILE="\$(mktemp)"
+          trap 'rm -f "\${NOTES_FILE}"' EXIT
+
+          bunx ank-release-notes --tag "\${TAG_NAME}" > "\${NOTES_FILE}"
+          if [[ ! -s "\${NOTES_FILE}" ]] || [[ -z "\$(tr -d '[:space:]' < "\${NOTES_FILE}")" ]]; then
+            printf 'Release %s\\n' "\${TAG_NAME}" > "\${NOTES_FILE}"
+          fi
+
+          EXISTING_ID="\$(gh api --paginate "/repos/\${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | {id, tag_name, draft}' | bun -e '
+            const raw = (await Bun.stdin.text()).trim();
+            const releases = raw ? raw.split("\\n").filter(Boolean).map((line) => JSON.parse(line.trim())) : [];
+            const tag = process.env.TAG_NAME;
+            const published = releases.find((r) => r.tag_name === tag && !r.draft);
+            if (published) {
+              console.error("::error::タグ " + tag + " の公開済みリリース (ID: " + published.id + ") が既に存在します。");
+              process.exit(2);
+            }
+            const draft = releases.find((r) => r.tag_name === tag && r.draft);
+            if (draft) console.log(String(draft.id));
+          ')"
+
+          PAYLOAD="\$(NOTES_FILE="\${NOTES_FILE}" EXISTING_ID="\${EXISTING_ID}" bun -e '
+            const body = (await Bun.file(process.env.NOTES_FILE).text()).trimEnd();
+            const payload = {
+              ...(process.env.EXISTING_ID ? {} : { tag_name: process.env.TAG_NAME }),
+              name: process.env.APP_TITLE + " " + process.env.TAG_NAME,
+              body,
+              draft: true,
+              prerelease: process.env.IS_PRERELEASE === "true",
+            };
+            console.log(JSON.stringify(payload));
+          ')"
+
+          if [[ -n "\${EXISTING_ID}" ]]; then
+            RELEASE_ID="\$(printf '%s' "\${PAYLOAD}" | gh api -X PATCH "/repos/\${GITHUB_REPOSITORY}/releases/\${EXISTING_ID}" --input - --jq '.id')"
+          else
+            RELEASE_ID="\$(printf '%s' "\${PAYLOAD}" | gh api -X POST "/repos/\${GITHUB_REPOSITORY}/releases" --input - --jq '.id')"
+          fi
+
+          if [[ -z "\${RELEASE_ID}" ]]; then
+            echo "::error::Draft リリース ID の取得に失敗しました。" >&2
+            exit 1
+          fi
+
+          echo "release_id=\${RELEASE_ID}" >> "\${GITHUB_OUTPUT}"
+
   publish-tauri:
     name: Build & Publish (\${{ matrix.label }})
-    needs: verify
+    needs: [verify, create-draft]
     strategy:
       fail-fast: false
       matrix:
@@ -391,31 +472,14 @@ jobs:
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
-      - name: Generate release notes via toolkit-dev
-        shell: bash
-        env:
-          TAG_NAME: \${{ needs.verify.outputs.tag_name }}
-        run: |
-          BODY=\$(bunx ank-release-notes --tag "\${TAG_NAME}")
-          if [[ -z "\${BODY//[[:space:]]/}" ]]; then
-            BODY="Release \${TAG_NAME}"
-          fi
-          DELIMITER="EOF_\$(bun -e 'console.log(crypto.randomUUID())')"
-          {
-            echo "RELEASE_BODY<<\${DELIMITER}"
-            printf '%s\\n' "\${BODY}"
-            echo "\${DELIMITER}"
-          } >> "\$GITHUB_ENV"
-
       - name: Build and upload Tauri bundle to draft release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
 ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
         with:
+          releaseId: \${{ needs.create-draft.outputs.release_id }}
           tagName: \${{ needs.verify.outputs.tag_name }}
-          releaseName: "${options.appTitle} \${{ needs.verify.outputs.tag_name }}"
-          releaseBody: \${{ env.RELEASE_BODY }}
           releaseDraft: true
           prerelease: \${{ needs.verify.outputs.is_prerelease == 'true' }}
           includeUpdaterJson: ${options.tauriUpdater}
@@ -423,14 +487,15 @@ ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
 
   finalize-release:
     name: Publish GitHub Release
-    needs: [verify, publish-tauri]
+    needs: [verify, create-draft, publish-tauri]
     runs-on: ubuntu-latest
     steps:
       - name: Publish draft release
         env:
           GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: \${{ needs.create-draft.outputs.release_id }}
         run: |
-          gh release edit "\${{ needs.verify.outputs.tag_name }}" --repo "\${{ github.repository }}" --draft=false
+          gh api -X PATCH "/repos/\${GITHUB_REPOSITORY}/releases/\${RELEASE_ID}" -F draft=false
 `;
 
   return [

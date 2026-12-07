@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { generateScaffoldFiles } from "../tools/generator.ts";
 import { buildDefaultOptions } from "../tools/prompt.ts";
+import { DEFAULT_TAURI_CSP } from "../tools/templates/tauri.ts";
 import { DEFAULT_VERSIONS, type GeneratedFile } from "../tools/types.ts";
 
 function getFile(files: readonly GeneratedFile[], relPath: string): string {
@@ -135,21 +136,99 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(releaseYml).toContain("prerelease:");
     expect(releaseYml).toContain("ank-release-notes --check-prerelease");
     expect(releaseYml).toContain("ank-release-notes --tag");
+    expect(releaseYml).toContain("create-draft:");
+    expect(releaseYml).toContain(
+      "release_id: ${{ steps.draft_release.outputs.release_id }}",
+    );
+    expect(releaseYml).toContain("needs: [verify, create-draft]");
+    expect(releaseYml).toContain(
+      "releaseId: ${{ needs.create-draft.outputs.release_id }}",
+    );
+    expect(releaseYml).toContain(
+      "tagName: ${{ needs.verify.outputs.tag_name }}",
+    );
     expect(releaseYml).toContain("finalize-release:");
+    expect(releaseYml).toContain(
+      "needs: [verify, create-draft, publish-tauri]",
+    );
+    expect(releaseYml).toContain(
+      "RELEASE_ID: ${{ needs.create-draft.outputs.release_id }}",
+    );
+    expect(releaseYml).toContain(
+      'gh api -X PATCH "/repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" -F draft=false',
+    );
+    expect(releaseYml).not.toContain("gh release edit");
+    expect(releaseYml).not.toContain("releaseName:");
+    expect(releaseYml).not.toContain("releaseBody:");
+    expect(releaseYml).not.toContain("RELEASE_BODY<<EOF");
     expect(releaseYml).toContain(
       'git rev-parse -q --verify "refs/tags/${TAG_NAME}"',
     );
     expect(releaseYml).toContain('IS_PRE="${INPUT_PRERELEASE}"');
-    expect(releaseYml).not.toContain("RELEASE_BODY<<EOF");
-    expect(releaseYml).toContain("crypto.randomUUID()");
-    expect(releaseYml).toContain('BODY="Release ${TAG_NAME}"');
+    expect(releaseYml).toContain("printf 'Release %s\\n' \"${TAG_NAME}\"");
+
+    const parsedReleaseYml = Bun.YAML.parse(releaseYml) as {
+      jobs: Record<
+        string,
+        {
+          needs?: string | string[];
+          outputs?: Record<string, string>;
+          steps?: Array<{
+            uses?: string;
+            with?: Record<string, unknown>;
+          }>;
+        }
+      >;
+    };
+    expect(Object.keys(parsedReleaseYml.jobs)).toEqual([
+      "verify",
+      "create-draft",
+      "publish-tauri",
+      "finalize-release",
+    ]);
+    expect(parsedReleaseYml.jobs["create-draft"]?.needs).toBe("verify");
+    expect(parsedReleaseYml.jobs["create-draft"]?.outputs?.release_id).toBe(
+      "${{ steps.draft_release.outputs.release_id }}",
+    );
+    expect(parsedReleaseYml.jobs["publish-tauri"]?.needs).toEqual([
+      "verify",
+      "create-draft",
+    ]);
+    const tauriActionStep = parsedReleaseYml.jobs["publish-tauri"]?.steps?.find(
+      (s) => s.uses?.startsWith("tauri-apps/tauri-action"),
+    );
+    expect(tauriActionStep?.with?.releaseId).toBe(
+      "${{ needs.create-draft.outputs.release_id }}",
+    );
+    expect(tauriActionStep?.with?.tagName).toBe(
+      "${{ needs.verify.outputs.tag_name }}",
+    );
+    expect(tauriActionStep?.with?.releaseDraft).toBe(true);
+    expect(tauriActionStep?.with?.includeUpdaterJson).toBe(true);
+    expect(parsedReleaseYml.jobs["finalize-release"]?.needs).toEqual([
+      "verify",
+      "create-draft",
+      "publish-tauri",
+    ]);
 
     const tauriConf = JSON.parse(
       getFile(files, "src-tauri/tauri.conf.json"),
     ) as {
+      app: { security: { csp: string | null } };
       bundle: { createUpdaterArtifacts: boolean };
       plugins?: { updater?: unknown };
     };
+    expect(tauriConf.app.security.csp).not.toBeNull();
+    expect(typeof tauriConf.app.security.csp).toBe("string");
+    expect(tauriConf.app.security.csp).toBe(DEFAULT_TAURI_CSP);
+    expect(tauriConf.app.security.csp).toContain("script-src 'self'");
+    expect(tauriConf.app.security.csp).toContain(
+      "style-src 'self' 'unsafe-inline'",
+    );
+    expect(tauriConf.app.security.csp).toContain("data: blob: asset:");
+    expect(tauriConf.app.security.csp).toContain("ipc:");
+    expect(tauriConf.app.security.csp).toContain("object-src 'none'");
+    expect(tauriConf.app.security.csp).toContain("frame-ancestors 'none'");
     expect(tauriConf.bundle.createUpdaterArtifacts).toBe(true);
     expect(tauriConf.plugins?.updater).toBeDefined();
   });
@@ -171,8 +250,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const tauriConf = JSON.parse(
       getFile(files, "src-tauri/tauri.conf.json"),
     ) as {
+      app: { security: { csp: string | null } };
       plugins?: { updater?: unknown };
     };
+    expect(tauriConf.app.security.csp).toBe(DEFAULT_TAURI_CSP);
     expect(tauriConf.plugins?.updater).toBeUndefined();
   });
 
