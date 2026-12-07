@@ -1,5 +1,11 @@
 # 更新履歴
 
+## [1.0.0-pre.4] - 2026-12-08
+
+### 🐛 修正
+
+- 全テンプレのエスケープ・Tauriアイコン生成・bun --bun・UNLICENSED・新README構成を実装 ([`50102db`](https://github.com/Ank-red/template-bun/commit/50102db))
+
 ## [1.0.0-pre.3] - 2026-12-07
 
 ### 🛠️ 変更・改善

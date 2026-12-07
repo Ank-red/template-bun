@@ -1,4 +1,9 @@
 import {
+  escapeRustString,
+  escapeTomlString,
+  sanitizeSingleLine,
+} from "../escape.ts";
+import {
   DEFAULT_VERSIONS,
   type GeneratedFile,
   type ScaffoldOptions,
@@ -12,22 +17,33 @@ export function generateRustCrateFiles(
   options: ScaffoldOptions,
 ): GeneratedFile[] {
   const crateIdent = toRustCrateIdent(options.name);
+  const isUnlicensed = options.license === "UNLICENSED";
+
+  const licenseSection = isUnlicensed
+    ? `publish = false
+license-file = "LICENSE"`
+    : `license = "${escapeTomlString(options.license)}"`;
 
   const cargoToml = `[package]
-name = "${options.name}"
-version = "${options.version}"
+name = "${escapeTomlString(options.name)}"
+version = "${escapeTomlString(options.version)}"
 edition = "2024"
 rust-version = "${DEFAULT_VERSIONS.rustVersion}"
 authors = ["ANKRED"]
-license = "${options.license}"
-repository = "https://github.com/${options.githubOwner}/${options.name}"
-description = "${options.description}"
+${licenseSection}
+repository = "https://github.com/${escapeTomlString(options.githubOwner)}/${escapeTomlString(options.name)}"
+description = "${escapeTomlString(options.description)}"
 
 [dependencies]
 thiserror = "2"
 `;
 
-  const libRs = `//! ${options.appTitle} — ${options.description}
+  const safeDocLine = sanitizeSingleLine(
+    `${options.appTitle} — ${options.description}`,
+  );
+  const escapedIdentRust = escapeRustString(crateIdent);
+
+  const libRs = `//! ${safeDocLine}
 
 use thiserror::Error;
 
@@ -55,8 +71,8 @@ mod tests {
     #[test]
     fn greeting_handles_valid_and_empty_input() {
         assert_eq!(
-            format_greeting("${crateIdent}").expect("valid greeting"),
-            "Hello, ${crateIdent}!"
+            format_greeting("${escapedIdentRust}").expect("valid greeting"),
+            "Hello, ${escapedIdentRust}!"
         );
         assert!(matches!(format_greeting("   "), Err(CrateError::EmptyInput)));
     }
@@ -75,6 +91,9 @@ on:
     branches:
       - prime
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -115,19 +134,39 @@ jobs:
     2,
   )}\n`;
 
+  const privateGuardStep = isUnlicensed
+    ? `      - name: Verify repository is private (UNLICENSED guard)
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          IS_PRIVATE="\$(gh api "/repos/\${GITHUB_REPOSITORY}" --jq '.private')"
+          if [ "\${IS_PRIVATE}" != "true" ]; then
+            echo "::error::UNLICENSED リポジトリが Public になっています。リリースを緊急中止します。" >&2
+            exit 1
+          fi
+
+`
+    : "";
+
   const releaseYml = `name: Release
 
 on:
   push:
+    branches:
+      - prime
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       prerelease:
-        description: "プレリリースとして公開する"
+        description: "プレリリース判定モード"
         required: false
-        default: false
-        type: boolean
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
   contents: write
@@ -136,7 +175,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+${privateGuardStep}      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -171,20 +210,40 @@ jobs:
           REF_NAME: \${{ github.ref_name }}
           INPUT_PRERELEASE: \${{ inputs.prerelease }}
         run: |
-          if [ "\${EVENT_NAME}" = "push" ]; then
+          if [ "\${EVENT_NAME}" = "push" ] && [ "\${GITHUB_REF}" = "refs/heads/prime" ]; then
+            VER="\$(bun -e 'const toml = await Bun.file("Cargo.toml").text(); const pkg = toml.split(/^\\[package\\]/m)[1]?.split(/^\\[/m)[0] ?? ""; const m = /^\\s*version\\s*=\\s*"([^"]+)"/m.exec(pkg); console.log(m?.[1]?.trim() ?? "");')"
+            if [ -z "\${VER}" ]; then
+              echo "::error::Cargo.toml からバージョンを取得できませんでした。" >&2
+              exit 1
+            fi
+            TAG_NAME="v\${VER}"
+            IS_PRE="\$(bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease "\${TAG_NAME}")"
+            if [ "\${IS_PRE}" != "true" ]; then
+              echo "Not a prerelease version on prime; skipping."
+              exit 0
+            fi
+            if git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null 2>&1; then
+              echo "Tag \${TAG_NAME} already exists; skipping."
+              exit 0
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "\${TAG_NAME}" -m "Release \${TAG_NAME}"
+            git push origin "refs/tags/\${TAG_NAME}"
+          elif [ "\${EVENT_NAME}" = "push" ]; then
             TAG_NAME="\${REF_NAME}"
+            IS_PRE="\$(bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease "\${TAG_NAME}")"
           else
             TAG_NAME="\$(git describe --tags --abbrev=0 2>/dev/null || true)"
             if [ -z "\${TAG_NAME}" ]; then
               echo "::error::公開対象の Git タグが見つかりません。先に v* タグを作成して push してください。" >&2
               exit 1
             fi
-          fi
-
-          if [ "\${EVENT_NAME}" = "workflow_dispatch" ]; then
-            IS_PRE="\${INPUT_PRERELEASE}"
-          else
-            IS_PRE="\$(bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease "\${TAG_NAME}")"
+            if [ "\${INPUT_PRERELEASE}" = "true" ] || [ "\${INPUT_PRERELEASE}" = "false" ]; then
+              IS_PRE="\${INPUT_PRERELEASE}"
+            else
+              IS_PRE="\$(bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease "\${TAG_NAME}")"
+            fi
           fi
 
           NOTES_FILE="\$(mktemp)"

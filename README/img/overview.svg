@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" width="800" height="220" role="img" aria-label="ANKRED Template Bun Architecture Overview">
+  <rect width="800" height="220" rx="16" fill="#111318" />
+  <rect x="24" y="24" width="224" height="172" rx="12" fill="#1e222b" stroke="#991b1b" stroke-width="2" />
+  <text x="136" y="64" fill="#f87171" font-family="sans-serif" font-size="16" font-weight="700" text-anchor="middle">Interactive CLI</text>
+  <text x="136" y="96" fill="#e5e7eb" font-family="sans-serif" font-size="13" text-anchor="middle">対話ウィザード / フラグ</text>
+  <text x="136" y="122" fill="#9ca3af" font-family="sans-serif" font-size="12" text-anchor="middle">bunx github:Ank-red/</text>
+  <text x="136" y="144" fill="#9ca3af" font-family="sans-serif" font-size="12" text-anchor="middle">template-bun</text>
+
+  <line x1="248" y1="110" x2="288" y2="110" stroke="#f87171" stroke-width="2" />
+
+  <rect x="288" y="24" width="224" height="172" rx="12" fill="#1e222b" stroke="#374151" stroke-width="2" />
+  <text x="400" y="64" fill="#fbbf24" font-family="sans-serif" font-size="16" font-weight="700" text-anchor="middle">Pure Generator</text>
+  <text x="400" y="96" fill="#e5e7eb" font-family="sans-serif" font-size="13" text-anchor="middle">外部依存ゼロ・安全展開</text>
+  <text x="400" y="122" fill="#9ca3af" font-family="sans-serif" font-size="12" text-anchor="middle">全フォーマットエスケープ</text>
+  <text x="400" y="148" fill="#9ca3af" font-family="sans-serif" font-size="12" text-anchor="middle">Tauri アイコン 6 種自動生成</text>
+
+  <line x1="512" y1="110" x2="552" y2="110" stroke="#f87171" stroke-width="2" />
+
+  <rect x="552" y="24" width="224" height="172" rx="12" fill="#1e222b" stroke="#2563eb" stroke-width="2" />
+  <text x="664" y="64" fill="#60a5fa" font-family="sans-serif" font-size="16" font-weight="700" text-anchor="middle">4 Ready Stacks</text>
+  <text x="664" y="96" fill="#e5e7eb" font-family="sans-serif" font-size="13" text-anchor="middle">Web / Tauri v2 / Bun / Rust</text>
+  <text x="664" y="122" fill="#9ca3af" font-family="sans-serif" font-size="12" text-anchor="middle">bun --bun・PR CI・自動 Pre</text>
+  <text x="664" y="148" fill="#9ca3af" font-family="sans-serif" font-size="12" text-anchor="middle">GPL / UNLICENSED・README 内蔵</text>
+</svg>

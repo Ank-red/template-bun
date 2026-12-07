@@ -6,8 +6,8 @@
 
 共通の運用ルールおよび Bun / TypeScript ライブラリの基本原則は、以下を参照してください：
 
-- 全プロジェクト共通規約: [`../ankred-handler-one/standards/common.md`](../ankred-handler-one/standards/common.md)
-- Bun / TypeScript ライブラリ規約: [`../ankred-handler-one/standards/stack-bun-lib.md`](../ankred-handler-one/standards/stack-bun-lib.md)
+- 全プロジェクト共通規約: `../ankred-handler-one/standards/common.md`（ローカル並列配置時のみ参照）
+- Bun / TypeScript ライブラリ規約: `../ankred-handler-one/standards/stack-bun-lib.md`（ローカル並列配置時のみ参照）
 
 ---
 
@@ -18,24 +18,27 @@
 - `cli.ts`: 対話型ウィザードおよび非対話フラグ実行の CLI エントリーポイント（`ank-create` / `create-ankred`）。
 - `index.ts`: ライブラリ利用向けの一括再エクスポート窓口。
 - `tools/`:
-  - `types.ts`: 生成オプション型（`ScaffoldOptions`）・バージョン定数（`DEFAULT_VERSIONS`）・生成ファイル型（`GeneratedFile`）。
+  - `types.ts`: 生成オプション型（`ScaffoldOptions`）・バージョン定数（`DEFAULT_VERSIONS`）・生成ファイル型（`GeneratedFile`）・命名正規化ヘルパー（Windows 予約デバイス名拒否・Rust 2024 キーワード回避）。
+  - `escape.ts`: 外部依存ゼロのフォーマット別エスケープ（TOML / YAML / HTML / HTML 属性 / JS・TS / Rust / 単一行正規化）。
+  - `tauriIcons.ts`: `node:zlib` と CRC32 のみで有効な RGBA PNG / ICO / ICNS 6 ファイルを `base64:` 形式で純粋生成。
   - `prompt.ts`: CLI 引数パーサー・バリデーション・`node:readline/promises` による日本語対話ウィザード。
-  - `generator.ts`: `ScaffoldOptions` から `GeneratedFile[]` を副作用なしで組み立てる純粋オーケストレータ。
-  - `writer.ts`: ディレクトリ空チェック・ファイル書き出し・`git init -b prime`・`bun install` の後処理。
+  - `generator.ts`: `ScaffoldOptions` から `GeneratedFile[]` を副作用なしで組み立てる純粋オーケストレータ（`base64:` バイナリは末尾改行を付与せず保持）。
+  - `writer.ts`: ディレクトリ空チェック・境界検証・ファイル書き出し・`git init -b prime`・`bun install` の後処理。
   - `templates/`:
-    - `docs.ts`: `AGENTS.md`, `README.md`, `README/CODING_STANDARDS.md`, `.gitignore`, `LICENSE` 生成。
+    - `docs.ts`: `AGENTS.md`, `README.md`, `README/DEVELOPMENT.md`, `README/CODING_STANDARDS.md`, `README/img/overview.svg`, `.gitignore`, `LICENSE`（`GPL-3.0-only` / `UNLICENSED`）生成。
     - `licenseGpl3.ts`: 生成テンプレート用 GNU General Public License v3.0 (`GPL-3.0-only`) 全文定数。
-    - `bunLib.ts`: Bun CLI / ライブラリ向けファイル群と `ci.yml` 生成。
-    - `frontend.ts`: Web / Tauri UI（Svelte 5 Vite / SvelteKit static / Vanilla、TS / JS、BeerCSS、Cloudflare Pages）生成。
-    - `tauri.ts`: `src-tauri/` 一式と統一 `.github/workflows/release.yml` 生成。
-    - `rustCrate.ts`: Pure Rust クレート一式と `ci.yml` 生成。
-- `tests/`: 引数解析・全スタック組み合わせ生成・実ディレクトリ書き出し＆型チェック検証テスト。
+    - `bunLib.ts`: Bun CLI / ライブラリ向けファイル群と `ci.yml` / 自動プレリリース `release.yml` 生成。
+    - `frontend.ts`: Web / Tauri UI（Svelte 5 Vite / SvelteKit static / Vanilla、TS / JS、BeerCSS / 最小 CSS、Favicon、アプリ内蔵 README ガイド、`bun --bun`、Tauri 非ブラウザモック、Cloudflare Pages、`ci.yml`）生成。
+    - `tauri.ts`: `src-tauri/` 一式・既定アイコン 6 種・PR 検証 `ci.yml`・統一自動プレリリース `release.yml` 生成。
+    - `rustCrate.ts`: Pure Rust クレート一式と `ci.yml` / 自動プレリリース `release.yml` 生成。
+- `tests/`: 引数解析・全スタック組み合わせ生成・エスケープ・バイナリヘッダ・実ディレクトリ書き出し検証テスト。
 
 ---
 
 ## 2. プロジェクト固有ルール
 
-- **純粋生成と副作用の分離**: `tools/generator.ts` および `tools/templates/*.ts` はファイルシステムへ直接書き込まず、`GeneratedFile[]`（相対パスと文字列内容の配列）のみを返す。
-- **出力の正規化**: 生成される JSON は 2 スペースインデント＋末尾改行、テキストファイルは LF 改行＋末尾改行で統一する。
-- **最小構成の原則**: 選択されなかった機能（例: Tauri なしの `src-tauri/`、JS 選択時の不要な TS 依存、単純な `tauri` エイリアススクリプト等）を一切出力しない。
+- **純粋生成と副作用の分離**: `tools/generator.ts`, `tools/escape.ts`, `tools/tauriIcons.ts`, `tools/templates/*.ts` はファイルシステムへ直接書き込まず、`GeneratedFile[]`（相対パスと文字列または `base64:` バイナリ内容の配列）のみを返す。
+- **出力の正規化**: 生成される JSON は 2 スペースインデント＋末尾改行、テキストファイルは LF 改行＋末尾改行で統一する。`base64:` で始まるバイナリペイロードはそのまま保持する。
+- **全テンプレート入力のエスケープ徹底**: `appTitle`, `description`, `version`, `license`, `githubOwner`, `tauriIdentifier` 等のユーザー由来値は必ず `tools/escape.ts` を通してフォーマット別に安全化し、DOM 構築でも `innerHTML` を使用しない。
+- **最小構成の原則**: 選択されなかった機能（例: Tauri なしの `src-tauri/`、JS `checkJs` 無効時の不要な TS 依存、`pubkey` 未設定時の Tauri Updater 依存、単純な `tauri` エイリアススクリプト等）を一切出力しない。
 - **依存バージョン定数の一元管理**: テンプレートが参照する `@ankred/toolkit-dev` タグや主要パッケージバージョンは `tools/types.ts` の定数へ集約し、更新箇所を 1 箇所に保つ。
