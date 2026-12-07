@@ -114,6 +114,34 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(pkg.scripts["check:ci"]).toBe("bun fmt --check");
   });
 
+  test("web + svelte-vite + js (checkJs 有効) で @tsconfig/svelte が devDependencies に含まれる", () => {
+    const opts = buildDefaultOptions("demo-svelte-js", {
+      projectType: "web",
+      language: "js",
+      framework: "svelte-vite",
+      ui: "none",
+      webDeploy: "ci-only",
+      jsCheckJs: true,
+    });
+    const files = generateScaffoldFiles(opts);
+    assertAllJsonValid(files);
+
+    const pkg = JSON.parse(getFile(files, "package.json")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(pkg.devDependencies["@tsconfig/svelte"]).toBe(
+      DEFAULT_VERSIONS.tsconfigSvelte,
+    );
+    expect(pkg.devDependencies["svelte-check"]).toBe(
+      DEFAULT_VERSIONS.svelteCheck,
+    );
+
+    const tsconfig = JSON.parse(getFile(files, "tsconfig.json")) as {
+      extends?: string;
+    };
+    expect(tsconfig.extends).toBe("@tsconfig/svelte/tsconfig.json");
+  });
+
   test("tauri + sveltekit + ts + beercss + updater ON", () => {
     const opts = buildDefaultOptions("demo-desktop", {
       projectType: "tauri",

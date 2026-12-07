@@ -59,7 +59,7 @@ export function generateFrontendFiles(
     devDependencies["@sveltejs/adapter-static"] =
       DEFAULT_VERSIONS.adapterStatic;
     devDependencies["@sveltejs/kit"] = DEFAULT_VERSIONS.svelteKit;
-  } else if (isSvelte && isTs) {
+  } else if (isSvelte && useTypeCheck) {
     devDependencies["@tsconfig/svelte"] = DEFAULT_VERSIONS.tsconfigSvelte;
   }
 
