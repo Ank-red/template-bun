@@ -595,11 +595,13 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
   });
 
   test("rust-crate は純粋 Rust 構成・最小権限 CI・自動プレリリース release.yml を生成する", () => {
-    const files = generateScaffoldFiles(
-      buildDefaultOptions("gen", {
+    const files = generateScaffoldFiles({
+      ...buildDefaultOptions("sample-crate", {
         projectType: "rust-crate",
       }),
-    );
+      // 入力境界（buildDefaultOptions）を迂回してもテンプレート層で Rust 2024 キーワードを安全に crate_gen 化できることを検証
+      name: "gen",
+    });
     assertAllStructuredFilesValid(files);
 
     const paths = files.map((f) => f.path);
@@ -648,40 +650,52 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const evilDesc = 'Desc "quoted" \\ </script>\n[injected]\nkey = "bad"';
 
     const cases = [
-      buildDefaultOptions("evil-web-svelte", {
-        projectType: "web",
-        framework: "svelte-vite",
+      {
+        ...buildDefaultOptions("evil-web-svelte", {
+          projectType: "web",
+          framework: "svelte-vite",
+        }),
         appTitle: evilTitle,
         description: evilDesc,
-      }),
-      buildDefaultOptions("evil-web-kit", {
-        projectType: "web",
-        framework: "sveltekit",
+      },
+      {
+        ...buildDefaultOptions("evil-web-kit", {
+          projectType: "web",
+          framework: "sveltekit",
+        }),
         appTitle: evilTitle,
         description: evilDesc,
-      }),
-      buildDefaultOptions("evil-web-vanilla", {
-        projectType: "web",
-        framework: "vanilla",
+      },
+      {
+        ...buildDefaultOptions("evil-web-vanilla", {
+          projectType: "web",
+          framework: "vanilla",
+        }),
         appTitle: evilTitle,
         description: evilDesc,
-      }),
-      buildDefaultOptions("evil-tauri", {
-        projectType: "tauri",
-        framework: "svelte-vite",
+      },
+      {
+        ...buildDefaultOptions("evil-tauri", {
+          projectType: "tauri",
+          framework: "svelte-vite",
+        }),
         appTitle: evilTitle,
         description: evilDesc,
-      }),
-      buildDefaultOptions("evil-bun", {
-        projectType: "bun-lib",
+      },
+      {
+        ...buildDefaultOptions("evil-bun", {
+          projectType: "bun-lib",
+        }),
         appTitle: evilTitle,
         description: evilDesc,
-      }),
-      buildDefaultOptions("evil-rust", {
-        projectType: "rust-crate",
+      },
+      {
+        ...buildDefaultOptions("evil-rust", {
+          projectType: "rust-crate",
+        }),
         appTitle: evilTitle,
         description: evilDesc,
-      }),
+      },
     ];
 
     for (const opts of cases) {

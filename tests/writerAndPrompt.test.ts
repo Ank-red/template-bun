@@ -213,7 +213,7 @@ describe("buildDefaultOptions: プロジェクト名・メタデータバリデ�
       "lpt9",
     ]) {
       expect(() => buildDefaultOptions(reserved)).toThrow(
-        /Windows デバイス予約名/,
+        /Windows (?:予約デバイス|デバイス予約)名/,
       );
     }
   });
