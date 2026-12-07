@@ -66,6 +66,28 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     );
     expect(getFile(files, "AGENTS.md")).toContain("Handler One（PM）");
     expect(getFile(files, "AGENTS.md")).toContain("Processor（Undertaker）");
+
+    const wranglerToml = getFile(files, "wrangler.toml");
+    expect(wranglerToml).toContain('pages_build_output_dir = "./dist"');
+    expect(wranglerToml).not.toContain("[site]");
+    expect(wranglerToml).not.toContain("bucket =");
+  });
+
+  test("web + sveltekit + cloudflare-pages で wrangler.toml に ./build が設定される", () => {
+    const opts = buildDefaultOptions("demo-kit-pages", {
+      projectType: "web",
+      language: "ts",
+      framework: "sveltekit",
+      ui: "none",
+      webDeploy: "cloudflare-pages",
+    });
+    const files = generateScaffoldFiles(opts);
+    assertAllJsonValid(files);
+
+    const wranglerToml = getFile(files, "wrangler.toml");
+    expect(wranglerToml).toContain('pages_build_output_dir = "./build"');
+    expect(wranglerToml).not.toContain("[site]");
+    expect(wranglerToml).not.toContain("bucket =");
   });
 
   test("web + sveltekit + ts + none + ci-only", () => {

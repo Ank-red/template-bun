@@ -475,9 +475,7 @@ if (root) {
       const today = new Date().toISOString().slice(0, 10);
       const wranglerToml = `name = "${options.name}"
 compatibility_date = "${today}"
-
-[site]
-bucket = "./${distDir}"
+pages_build_output_dir = "./${distDir}"
 `;
       const deployYml = `name: 公開ページのデプロイ
 
