@@ -67,7 +67,6 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
       "check:ci": checkCiCmd,
       test: "bun test",
       update: "ank-update",
-      context: "ank-context",
       changelog: "ank-changelog",
       "release:patch": "ank-release patch",
       "release:minor": "ank-release minor",
@@ -78,9 +77,6 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
     toolkitDev: {
       release: {
         changelogFile: "README/CHANGELOG.md",
-      },
-      context: {
-        outputFile: `context_${options.name}.md`,
       },
     },
     devDependencies,

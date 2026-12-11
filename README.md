@@ -38,6 +38,14 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 6. **Tauri 設定**（`tauri` のみ）: `identifier` / Tauri Updater の ON/OFF（既定アイコン 6 種・非 Tauri ブラウザモック・PR 用 `ci.yml` を自動同梱）
 7. **メタ情報・初期処理**: 表示名、説明文、初期バージョン（既定 `1.0.0-pre.1`）、ライセンス（`GPL-3.0-only` / `UNLICENSED` 等）、`../ankred-handler-one/` 共通規約参照、`git init -b prime`、`bun install`
 
+### すべての種別に共通して生成されるもの
+
+- `AGENTS.md`（作業規約・検証ゲート・5 種のコミット規約）と、その窓口となる `CLAUDE.md`
+- `README.md`（末尾にスローガン `"Creative be FREE"`）・`README/DEVELOPMENT.md`・`README/CODING_STANDARDS.md`
+- `@ankred/toolkit-dev` は `github:Ank-red/toolkit-dev#prime` を参照します。AI コンテキストの出力は `ankred-handler-one` から一元的に行うため、個別の `context` スクリプトや `toolkitDev.context` 設定は生成しません。
+- 書き出し後に `bun fmt` で整形するため、生成直後のプロジェクトはそのまま `bun run check:ci` を通過します。
+- Svelte + Vite 構成では、ルート直下の `index.html` から `document.body` 直下へアプリをマウントします（ラッパー要素なし）。
+
 ---
 
 ## 主な CLI オプション

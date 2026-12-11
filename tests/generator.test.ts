@@ -147,7 +147,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       misskey: "https://misskey.io/@Ankred",
     });
     expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe(
-      "github:Ank-red/toolkit-dev#v1.0.0-pre.7",
+      "github:Ank-red/toolkit-dev#prime",
     );
     expect(pkg.devDependencies["@typescript/native"]).toBeUndefined();
     expect(pkg.scripts.dev).toBe("bun --bun vite");
@@ -253,6 +253,27 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(getFile(files, "AGENTS.md")).not.toContain(
       "../ankred-handler-one/COMMON_AGENTS.md",
     );
+  });
+
+  test("web + svelte-vite + BeerCSS はルート直下 index.html からラッパーなしで body 直下へマウントする", () => {
+    const files = generateScaffoldFiles(
+      buildDefaultOptions("demo-body-mount", {
+        projectType: "web",
+        framework: "svelte-vite",
+        ui: "beercss",
+      }),
+    );
+    const indexHtml = getFile(files, "index.html");
+    expect(indexHtml).not.toContain(`id="app"`);
+    expect(indexHtml).toContain(
+      `<script type="module" src="/src/main.ts"></script>`,
+    );
+    const mainTs = getFile(files, "src/main.ts");
+    expect(mainTs).toContain("mount(App, { target: document.body });");
+    expect(mainTs).not.toContain("getElementById");
+    const app = getFile(files, "src/App.svelte");
+    expect(app).toContain(`<main class="responsive">`);
+    expect(app).not.toMatch(/small-space|medium-space|large-space/);
   });
 
   test("web + vanilla + ts/js(checkJs) は resolveJsonModule: true・innerHTML 廃止・型宣言を満たす", () => {
@@ -854,7 +875,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       new URL("../package.json", import.meta.url),
     ).json()) as { devDependencies: Record<string, string> };
     expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toBe(
-      "github:Ank-red/toolkit-dev#v1.0.0-pre.6",
+      "github:Ank-red/toolkit-dev#prime",
     );
 
     const selfGitignore = await Bun.file(
@@ -911,8 +932,12 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const selfAgents = await Bun.file(
       new URL("../AGENTS.md", import.meta.url),
     ).text();
-    expect(selfAgents).toContain("Handler One（PM）");
-    expect(selfAgents).toContain("Processor（Undertaker）");
+    expect(selfAgents).not.toContain("Handler One");
+    expect(selfAgents).not.toContain("Processor");
+    expect(selfAgents).toContain("## 6. コミット規約");
+    expect(
+      await Bun.file(new URL("../CLAUDE.md", import.meta.url)).text(),
+    ).toContain("[`AGENTS.md`](./AGENTS.md)");
     expect(selfAgents).toContain("1 変更 1 ブランチ 1 PR");
 
     // 全生成テンプレートの検証
@@ -937,8 +962,33 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
 
       const agentsMd = getFile(files, "AGENTS.md");
       expect(agentsMd).toContain("../ankred-handler-one/COMMON_AGENTS.md");
-      expect(agentsMd).toContain("Handler One（PM）");
-      expect(agentsMd).toContain("Processor（Undertaker）");
+      expect(agentsMd).not.toContain("Handler One");
+      expect(agentsMd).not.toContain("Processor");
+      expect(agentsMd).toContain("## 5. コミット規約");
+      expect(agentsMd).toContain("| `Dev:`");
+
+      const claudeMd = getFile(files, "CLAUDE.md");
+      expect(claudeMd).toContain("[`AGENTS.md`](./AGENTS.md)");
+      expect(claudeMd).toContain("gh pr create --base prime");
+      expect(getFile(files, "README.md")).toContain(
+        `ANKRED — "Creative be FREE"`,
+      );
+      expect(getFile(files, "README/DEVELOPMENT.md")).not.toContain(
+        "bun run context",
+      );
+      const pkgFile = files.find((f) => f.path === "package.json");
+      if (pkgFile) {
+        const pkg = JSON.parse(pkgFile.content) as {
+          scripts: Record<string, string>;
+          toolkitDev: Record<string, unknown>;
+          devDependencies: Record<string, string>;
+        };
+        expect(pkg.scripts.context).toBeUndefined();
+        expect(pkg.toolkitDev.context).toBeUndefined();
+        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe(
+          "github:Ank-red/toolkit-dev#prime",
+        );
+      }
       expect(agentsMd).toContain("1 変更 1 ブランチ 1 PR");
       if (projectType === "web" || projectType === "tauri") {
         expect(agentsMd).toContain("chrome-devtools");
