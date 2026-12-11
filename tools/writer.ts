@@ -15,6 +15,12 @@ export interface WriteScaffoldOptions {
   installDeps?: boolean;
   /** Bun プロジェクト（`package.json` あり）か */
   isBunProject?: boolean;
+  /**
+   * 書き出し後に `bun fmt` で整形するか
+   *
+   * 生成直後のプロジェクトが自身の `check:ci`（`bun fmt --check`）をそのまま通過するよう、CLI では常に有効にする。
+   */
+  formatFiles?: boolean;
 }
 
 /** スキャフォールド書き出し結果 */
@@ -300,6 +306,11 @@ export async function writeScaffold(
     } else {
       await Bun.write(absFile, file.content);
     }
+  }
+
+  if (options.formatFiles) {
+    console.log("[template-bun] bun fmt で生成ファイルを整形しています...");
+    runSubprocess(["bun", "fmt"], realTarget);
   }
 
   if (options.initGit) {
