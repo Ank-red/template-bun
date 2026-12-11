@@ -277,7 +277,6 @@ export function generateFrontendFiles(
   }
 
   scripts.update = "ank-update";
-  scripts.context = "ank-context";
   scripts.changelog = "ank-changelog";
   scripts["release:patch"] = "ank-release patch";
   scripts["release:minor"] = "ank-release minor";
@@ -288,9 +287,6 @@ export function generateFrontendFiles(
   const toolkitDev: Record<string, unknown> = {
     release: {
       changelogFile: "README/CHANGELOG.md",
-    },
-    context: {
-      outputFile: `context_${options.name}.md`,
     },
   };
   if (isTauri) {
@@ -709,7 +705,6 @@ ${styleImport}  let { children } = $props();
     <title>${escapedTitleHtml}</title>
   </head>
   <body>
-    <div id="app"></div>
     <script type="module" src="/src/main.${ext}"></script>
   </body>
 </html>
@@ -720,10 +715,8 @@ ${styleImport}  let { children } = $props();
     const mainEntry = `${styleImport}import { mount } from "svelte";
 import App from "./App.svelte";
 
-const target = document.getElementById("app");
-if (target) {
-  mount(App, { target });
-}
+// BeerCSS の標準構成に合わせ、ラッパー要素を挟まず body 直下へマウントする
+mount(App, { target: document.body });
 `;
     const appSvelte = buildSveltePageBody(
       `./states/appState.svelte.${ext}`,

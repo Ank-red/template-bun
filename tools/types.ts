@@ -64,7 +64,7 @@ export interface GeneratedFile {
 /** テンプレートが参照する主要パッケージ・ツールチェーンの既定バージョン定数 */
 export const DEFAULT_VERSIONS = {
   rustVersion: "1.90",
-  toolkitDev: "github:Ank-red/toolkit-dev#v1.0.0-pre.7",
+  toolkitDev: "github:Ank-red/toolkit-dev#prime",
   bunTypes: "^1.4.5",
   nodeTypes: "^26.6.11",
   svelte: "^5.60.2",

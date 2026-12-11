@@ -45,4 +45,39 @@ describe("writeScaffold: 実ディレクトリ書き出し＆生成物検証", (
       await rm(tempDir, { recursive: true, force: true });
     }
   });
+
+  test("全プロジェクト種別で、整形付き書き出し直後の生成物が bun fmt --check をそのまま通過する", async () => {
+    for (const projectType of [
+      "web",
+      "tauri",
+      "bun-lib",
+      "rust-crate",
+    ] as const) {
+      const tempDir = await mkdtemp(
+        path.join(tmpdir(), `ank-template-fmt-${projectType}-`),
+      );
+      try {
+        const files = generateScaffoldFiles(
+          buildDefaultOptions(`fmt-${projectType}`, {
+            projectType,
+            initGit: false,
+            installDeps: false,
+          }),
+        );
+        await writeScaffold(tempDir, files, {
+          isBunProject: projectType !== "rust-crate",
+          formatFiles: true,
+        });
+        expect(existsSync(path.join(tempDir, "CLAUDE.md"))).toBe(true);
+        const check = Bun.spawnSync(["bun", "fmt", "--check"], {
+          cwd: tempDir,
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        expect(`${projectType}: ${check.exitCode}`).toBe(`${projectType}: 0`);
+      } finally {
+        await rm(tempDir, { recursive: true, force: true });
+      }
+    }
+  });
 });

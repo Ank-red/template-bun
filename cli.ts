@@ -70,6 +70,7 @@ async function main(): Promise<void> {
     initGit: options.initGit,
     installDeps: options.installDeps,
     isBunProject: options.projectType !== "rust-crate",
+    formatFiles: true,
   });
 
   console.log("");

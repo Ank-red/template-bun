@@ -87,7 +87,7 @@ function buildAgentsMd(options: ScaffoldOptions): string {
 - 適用スタック規約:
 ${stackRefs.join("\n")}
 
-※本リポジトリ単体での実装は **Processor（Undertaker）** として進め、横断的な仕様変更・共通化が必要な場合は **Handler One（PM）**（またはユーザー）へ報告すること。単体リポジトリのみを開いており \`../ankred-handler-one/\` が存在しない場合は、本ファイルと [\`README/CODING_STANDARDS.md\`](./README/CODING_STANDARDS.md) に従って作業すること。`
+※横断的な仕様変更・共通化が必要な場合は、本リポジトリ内で完結させずに報告・相談すること。単体リポジトリのみを開いており \`../ankred-handler-one/\` が存在しない場合は、本ファイルと [\`README/CODING_STANDARDS.md\`](./README/CODING_STANDARDS.md) に従って作業すること。`
     : `## 1. 開発・行動ルール
 
 - 外部の Linter / Formatter（ESLint / Biome / Prettier 等）を勝手に導入しない。
@@ -120,6 +120,42 @@ ${commonSection}
 コードを変更したら、完了報告前に以下がエラー・警告ゼロで通過することを確認する：
 
 ${gates.join("\n")}
+
+## 5. コミット規約
+
+${COMMIT_RULES_MD}
+`;
+}
+
+/** 生成する AGENTS.md に記載する 5 種のコミット規約 */
+export const COMMIT_RULES_MD = `コミットメッセージの先頭には次の 5 種の接頭辞のみを使用する（\`README/CHANGELOG.md\`・リリースノート・アプリ内更新履歴の自動分類に使われる）。
+
+| 接頭辞     | 用途                                                                                         | 履歴・リリースノート |
+| :--------- | :------------------------------------------------------------------------------------------- | :------------------- |
+| \`Add:\`    | 機能・画面・オプションの追加                                                                 | 掲載する             |
+| \`Change:\` | 既存の仕様・表示・挙動の変更                                                                 | 掲載する             |
+| \`Fix:\`    | 不具合の修正                                                                                 | 掲載する             |
+| \`Remove:\` | 機能・設定の削除                                                                             | 掲載する             |
+| \`Dev:\`    | 使う人から見た挙動が変わらない変更（テスト・リファクタ・ドキュメント・CI・バージョン更新） | 掲載しない           |
+
+- \`Add:\` / \`Change:\` / \`Fix:\` / \`Remove:\` の 1 行目には関数名・ファイル名・技術用語を書かず、使う人から見た変化を平易な日本語で書く。技術的な詳細は PR 本文に記載する。
+- \`Dev:\` も後から \`git log\` で意図が分かる平易な日本語で書く。`;
+
+function buildClaudeMd(options: ScaffoldOptions): string {
+  const isRust = options.projectType === "rust-crate";
+  const runtimeRule = isRust
+    ? "- **ツールチェーン**: Rust は `cargo`、補助スクリプトは `bun` を使用する（`npm` / `npx` / `pnpm` / `yarn` は使用しない）。"
+    : "- **ランタイム**: `bun` に統一する（`npm` / `npx` / `pnpm` / `yarn` は使用しない）。";
+  return `# CLAUDE.md
+
+このリポジトリの作業規約の正本は [\`AGENTS.md\`](./AGENTS.md) です。作業開始前に必ず参照してください。本ファイルと \`AGENTS.md\` の内容が食い違う場合は \`AGENTS.md\` を優先します。
+
+## 最小必須ルール
+
+${runtimeRule}
+- **ブランチ**: デフォルトブランチは \`prime\`。\`prime\` への直接コミット・直接 push はせず、1 変更・1 ブランチ・1 PR（\`gh pr create --base prime\`）で進める。
+- **コミット**: 接頭辞は \`Add:\` / \`Change:\` / \`Fix:\` / \`Remove:\` / \`Dev:\` の 5 種のみ。前 4 種の 1 行目は関数名・ファイル名・技術用語を書かず、使う人から見た変化を平易な日本語で書く（使う人から見た挙動が変わらない変更は \`Dev:\`）。
+- **検証**: PR 前に \`AGENTS.md\` の検証ゲートをエラー・警告ゼロで通過させる。
 `;
 }
 
@@ -280,6 +316,10 @@ ${usageSection}
 ## ライセンス
 
 ${licenseBlock}
+
+---
+
+ANKRED — "Creative be FREE"
 `;
 }
 
@@ -296,7 +336,6 @@ bun run check     # 型・構文・フォーマットチェック（自動整形
 bun run check:ci  # CI 用チェック（書き込みなし）
 bun run build     # 本番ビルド
 bun run preview   # ビルド成果物のローカル確認
-bun run context   # AI コンテキスト用 Markdown 出力
 \`\`\``;
     dirSummary = `- \`src/\`: アプリ本体（\`core/\`, \`states/\`, コンポーネント等）
 - \`README.md\`: エンドユーザー向けガイド（ビルド時に \`__APP_README_HTML__\` として内蔵）
@@ -327,7 +366,6 @@ bun install
 bun run check     # 型・フォーマットチェック（自動整形含む）
 bun run check:ci  # CI 用チェック（書き込みなし）
 bun test          # ユニットテスト実行
-bun run context   # AI コンテキスト用 Markdown 出力
 \`\`\``;
     dirSummary = `- \`cli.${options.language}\`: CLI エントリーポイント
 - \`index.${options.language}\`: ライブラリ公開窓口
@@ -411,12 +449,13 @@ context*.md
 }
 
 /**
- * 共通ドキュメント（`AGENTS.md` / `README.md` / `README/DEVELOPMENT.md` / `README/CODING_STANDARDS.md` / `README/img/overview.svg` / `.gitignore` / `LICENSE`）を生成する
+ * 共通ドキュメント（`AGENTS.md` / `CLAUDE.md` / `README.md` / `README/DEVELOPMENT.md` / `README/CODING_STANDARDS.md` / `README/img/overview.svg` / `.gitignore` / `LICENSE`）を生成する
  */
 export function generateDocFiles(options: ScaffoldOptions): GeneratedFile[] {
   const files: GeneratedFile[] = [
     { path: ".gitignore", content: buildGitignore(options) },
     { path: "AGENTS.md", content: buildAgentsMd(options) },
+    { path: "CLAUDE.md", content: buildClaudeMd(options) },
     { path: "README.md", content: buildReadmeMd(options) },
     { path: "README/DEVELOPMENT.md", content: buildDevelopmentMd(options) },
     {

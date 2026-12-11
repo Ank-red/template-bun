@@ -8,7 +8,6 @@ bun run create -- --help  # CLI ヘルプ表示
 bun run check             # 型チェック + 自動フォーマット
 bun run check:ci          # 型チェック + フォーマット検証（書き込みなし）
 bun test                  # 全スタック組み合わせ生成・エスケープ・バイナリ検証テスト
-bun run context           # AI コンテキスト用 Markdown 出力
 ```
 
 ## ディレクトリ構成
