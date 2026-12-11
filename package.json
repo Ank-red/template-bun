@@ -60,7 +60,7 @@
     }
   },
   "devDependencies": {
-    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.6",
+    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.8",
     "@types/bun": "^1.4.5"
   }
 }
