@@ -1,10 +1,21 @@
 # 更新履歴
 
-## [1.0.0-pre.4] - 2026-12-08
+## [1.0.0-pre.5] - 2026-12-11
+
+### ✨ 追加
+
+- 新しく作るアプリにインストール対応・公開の仕組み・配布ページを追加 ([`70c2b11`](https://github.com/Ank-red/template-bun/commit/70c2b11))
+
+### 🛠️ 変更・改善
+
+- 新しく作るプロジェクトを最新の共通ルールに合わせる ([`8d7d99e`](https://github.com/Ank-red/template-bun/commit/8d7d99e))
 
 ### 🐛 修正
 
+- 作った直後のプロジェクトが書式チェックで失敗する問題を修正 ([`8012ba4`](https://github.com/Ank-red/template-bun/commit/8012ba4))
+- PR #1/#2統合後の予約語・制御文字境界テスト整合性を修正 ([`b4829ef`](https://github.com/Ank-red/template-bun/commit/b4829ef))
 - 全テンプレのエスケープ・Tauriアイコン生成・bun --bun・UNLICENSED・新README構成を実装 ([`50102db`](https://github.com/Ank-red/template-bun/commit/50102db))
+- writeScaffold境界検証・バイナリ出力・CLI引数バリデーションを強化 ([`8140cd6`](https://github.com/Ank-red/template-bun/commit/8140cd6))
 
 ## [1.0.0-pre.3] - 2026-12-07
 

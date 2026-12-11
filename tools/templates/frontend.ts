@@ -10,8 +10,15 @@ import {
   type GeneratedFile,
   type ScaffoldOptions,
 } from "../types.ts";
+import {
+  buildPwaHeadTags,
+  generatePwaFiles,
+  isPwaProject,
+  PWA_VIEWPORT,
+} from "./pwa.ts";
 
-const DEFAULT_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+/** 既定のファビコン（Web / Tauri フロントエンド・公式ダウンロードサイト共通） */
+export const DEFAULT_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <rect x="4" y="4" width="56" height="56" rx="14" fill="#111318" stroke="#991b1b" stroke-width="4" />
   <polygon points="32,14 50,32 32,50 14,32" fill="#991b1b" />
   <polygon points="32,22 42,32 32,42 22,32" fill="#f87171" />
@@ -19,6 +26,7 @@ const DEFAULT_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 `;
 
 const MINIMAL_APP_CSS = `:root {
+  --app-gutter: 1.5rem;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.6;
@@ -30,7 +38,7 @@ const MINIMAL_APP_CSS = `:root {
 
 body {
   margin: 0;
-  padding: 1.5rem;
+  padding: var(--app-gutter);
 }
 
 .app-shell {
@@ -194,6 +202,15 @@ export function generateFrontendFiles(
   const devPort = isSvelteKit ? 1420 : 5173;
   const distDir = isSvelteKit ? "build" : "dist";
   const mainClass = useBeerCss ? "responsive" : "app-shell";
+  const isPwa = isPwaProject(options);
+  const viewport = isPwa
+    ? PWA_VIEWPORT
+    : isSvelteKit
+      ? "width=device-width, initial-scale=1"
+      : "width=device-width, initial-scale=1.0";
+  const pwaHead = isPwa ? `\n${buildPwaHeadTags(options, "    ")}` : "";
+  const pwaCssImport = (base: string, indent = "") =>
+    isPwa ? `${indent}import "${base}pwa.css";\n` : "";
 
   const dependencies: Record<string, string> = {};
   const devDependencies: Record<string, string> = {
@@ -336,6 +353,8 @@ export function generateFrontendFiles(
   if (!useBeerCss) {
     files.push({ path: "src/app.css", content: MINIMAL_APP_CSS });
   }
+
+  files.push(...generatePwaFiles(options));
 
   if (isTauri) {
     files.push({
@@ -561,7 +580,18 @@ export function getAppInfo() {
   const buildSveltePageBody = (
     stateImportPath: string,
     tauriCompatImportPath: string,
+    viewTransitionImportPath: string,
   ): string => {
+    const vtImports = isPwa
+      ? `  import { tick } from "svelte";\n  import { runViewTransition } from "${viewTransitionImportPath}";\n`
+      : "";
+    const incrementHandler = isPwa
+      ? `() =>
+        runViewTransition(async () => {
+          appState.increment();
+          await tick();
+        })`
+      : "() => appState.increment()";
     const tauriImports = isTauri
       ? `  import { fetchAppStatus, isTauriRuntime } from "${tauriCompatImportPath}";\n`
       : "";
@@ -598,7 +628,7 @@ export function getAppInfo() {
       : "guide-card";
 
     return `<script${isTs ? ' lang="ts"' : ""}>
-${tauriImports}  import { appState } from "${stateImportPath}";
+${vtImports}${tauriImports}  import { appState } from "${stateImportPath}";
 
   const appTitle = ${escapedTitleJs};
   const appDescription = ${escapedDescJs};
@@ -613,7 +643,7 @@ ${tauriStateDecl}</script>
 ${tauriBadgeMarkup}  </header>
 
   <div class="app-actions">
-    <button type="button" onclick={() => appState.increment()}>
+    <button type="button" onclick={${incrementHandler}}>
       カウント: {appState.count}
     </button>
   </div>
@@ -661,8 +691,8 @@ export default config;
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="${viewport}" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />${pwaHead}
     <title>${escapedTitleHtml}</title>
     %sveltekit.head%
   </head>
@@ -677,8 +707,29 @@ export const ssr = false;
     const styleImport = useBeerCss
       ? '  import "beercss";\n  import "material-dynamic-colors";\n'
       : '  import "../app.css";\n';
+    const navTransition = isPwa
+      ? `  import { onNavigate } from "$app/navigation";
+
+  // ページ遷移を View Transitions で切り替える（非対応環境・動きを減らす設定では即時遷移）
+  onNavigate((navigation) => {
+    if (
+      typeof document.startViewTransition !== "function" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    return new Promise((resolve) => {
+      document.startViewTransition(async () => {
+        resolve();
+        await navigation.complete;
+      });
+    });
+  });
+
+`
+      : "";
     const layoutSvelte = `<script${isTs ? ' lang="ts"' : ""}>
-${styleImport}  let { children } = $props();
+${styleImport}${pwaCssImport("../", "  ")}${navTransition}  let { children } = $props();
 </script>
 
 {@render children()}
@@ -686,6 +737,7 @@ ${styleImport}  let { children } = $props();
     const pageSvelte = buildSveltePageBody(
       `../states/appState.svelte.${ext}`,
       `../core/tauriCompat.${ext}`,
+      `../core/viewTransition.${ext}`,
     );
     files.push(
       { path: "svelte.config.js", content: svelteConfig },
@@ -700,8 +752,8 @@ ${styleImport}  let { children } = $props();
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="${viewport}" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />${pwaHead}
     <title>${escapedTitleHtml}</title>
   </head>
   <body>
@@ -712,7 +764,7 @@ ${styleImport}  let { children } = $props();
     const styleImport = useBeerCss
       ? 'import "beercss";\nimport "material-dynamic-colors";\n'
       : 'import "./app.css";\n';
-    const mainEntry = `${styleImport}import { mount } from "svelte";
+    const mainEntry = `${styleImport}${pwaCssImport("./")}import { mount } from "svelte";
 import App from "./App.svelte";
 
 // BeerCSS の標準構成に合わせ、ラッパー要素を挟まず body 直下へマウントする
@@ -721,6 +773,7 @@ mount(App, { target: document.body });
     const appSvelte = buildSveltePageBody(
       `./states/appState.svelte.${ext}`,
       `./core/tauriCompat.${ext}`,
+      `./core/viewTransition.${ext}`,
     );
     files.push(
       { path: "index.html", content: indexHtml },
@@ -733,8 +786,8 @@ mount(App, { target: document.body });
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="${viewport}" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />${pwaHead}
     <title>${escapedTitleHtml}</title>
   </head>
   <body>
@@ -765,8 +818,11 @@ mount(App, { target: document.body });
 `
       : "";
     const guideClass = useBeerCss ? "border round padding" : "guide-card";
-    const mainEntry = `${styleImport}import { getAppInfo } from "./core/app.${ext}";
-${tauriImport}
+    const vtImport = isPwa
+      ? `import { runViewTransition } from "./core/viewTransition.${ext}";\n`
+      : "";
+    const mainEntry = `${styleImport}${pwaCssImport("./")}import { getAppInfo } from "./core/app.${ext}";
+${tauriImport}${vtImport}
 const root = document.getElementById("app");
 if (root) {
   const info = getAppInfo();
@@ -828,7 +884,7 @@ ${tauriBlock}
   }
   guideSection.append(guideBody);
 
-  root.replaceChildren(header, guideSection);
+  ${isPwa ? "runViewTransition(() => root.replaceChildren(header, guideSection));" : "root.replaceChildren(header, guideSection);"}
 }
 `;
     files.push(
@@ -888,21 +944,68 @@ pages_build_output_dir = "./${distDir}"
 `;
       const deployYml = `name: ${escapeYamlDoubleQuoted("公開ページのデプロイ")}
 
+# 出荷配備（Release-Gated Deploy）
+# - prime への push: プレビュー環境（--branch=preview）
+# - 安定版タグ vX.Y.Z の push: 本番環境（--branch=prime）。-pre.* などのプレリリースタグは対象外
+# - 手動実行: 配備先を選択。本番は安定版タグを選んで実行した場合のみ許可
 on:
   push:
     branches:
       - prime
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: ${escapeYamlDoubleQuoted("配備先（production は安定版タグ vX.Y.Z を選択して実行）")}
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
 
 permissions:
   contents: read
   deployments: write
 
+concurrency:
+  group: deploy-\${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
+    if: github.ref_type != 'tag' || !contains(github.ref_name, '-')
     runs-on: ubuntu-latest
     steps:
+      - name: 配備先の判定
+        id: target
+        env:
+          EVENT_NAME: \${{ github.event_name }}
+          REF_TYPE: \${{ github.ref_type }}
+          REF_NAME: \${{ github.ref_name }}
+          INPUT_TARGET: \${{ inputs.target }}
+        run: |
+          if [ "\$EVENT_NAME" = "workflow_dispatch" ]; then
+            TARGET="\$INPUT_TARGET"
+          elif [ "\$REF_TYPE" = "tag" ]; then
+            TARGET="production"
+          else
+            TARGET="preview"
+          fi
+          if [ "\$TARGET" = "production" ]; then
+            if [ "\$REF_TYPE" != "tag" ] || ! printf '%s' "\$REF_NAME" | grep -Eq '^v[0-9]+\\.[0-9]+\\.[0-9]+\$'; then
+              echo "::error::本番配備は安定版タグ vX.Y.Z からのみ実行できます（現在: \$REF_TYPE \$REF_NAME）"
+              exit 1
+            fi
+            echo "branch=prime" >> "\$GITHUB_OUTPUT"
+          else
+            echo "branch=preview" >> "\$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Bunのセットアップ
         uses: oven-sh/setup-bun@v2
@@ -923,7 +1026,7 @@ jobs:
         with:
           apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy ${distDir} --project-name=${options.name} --branch=prime
+          command: pages deploy ${distDir} --project-name=${options.name} --branch=\${{ steps.target.outputs.branch }}
 `;
       files.push(
         { path: "wrangler.toml", content: wranglerToml },

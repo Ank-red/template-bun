@@ -46,6 +46,16 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 - 書き出し後に `bun fmt` で整形するため、生成直後のプロジェクトはそのまま `bun run check:ci` を通過します。
 - Svelte + Vite 構成では、ルート直下の `index.html` から `document.body` 直下へアプリをマウントします（ラッパー要素なし）。
 
+### Web アプリ（`web`）
+
+- **Web / PWA 標準 4 点セット**: `viewport-fit=cover` とセーフエリア余白、`display_override` によるウィンドウ コントロール オーバーレイ、View Transitions（非対応環境・動きを減らす設定では即時切替）、`description` と wide / narrow スクリーンショット付きの Web App Manifest（アイコン・スクリーンショットは差し替え前提の仮画像）
+- **出荷配備**（`cloudflare-pages`）: `prime` への push でプレビュー、安定版タグ `vX.Y.Z` で本番へ配備する `deploy.yml`（手動実行で配備先を選択可、本番は安定版タグ選択時のみ）と、セキュリティヘッダー用の `_headers`
+
+### デスクトップアプリ（`tauri`）
+
+- **公式ダウンロードサイト**（`UNLICENSED` 以外）: `site/` の静的ページと `CNAME`（`<repo>.ank.red`）、安定版リリース成功時に GitHub Pages へ配備する `deploy-site.yml`
+- **Linux の名称分離**: 実行ファイル名・アイコン名は英字のプロジェクト名、メニュー表示名は `src-tauri/linux/<repo>.desktop` の `Name` に記載
+
 ---
 
 ## 主な CLI オプション

@@ -1,6 +1,8 @@
 import { escapeHtml, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
+import { downloadSiteHost, hasDownloadSite } from "./downloadSite.ts";
 import { GPL3_LICENSE_TEXT } from "./licenseGpl3.ts";
+import { isPwaProject, staticDir } from "./pwa.ts";
 
 /** 非公開プロプライエタリ（`UNLICENSED`）リポジトリ向けライセンス文面 */
 export const PROPRIETARY_LICENSE_TEXT = `Copyright (c) ANKRED. All Rights Reserved.
@@ -387,6 +389,49 @@ cargo test
       ? `プレリリース更新時は作業ブランチ上で \`Cargo.toml\` のバージョンを更新（または \`bun run ../toolkit-dev/tools/release.ts pre --no-push\`）して PR を作成します。\`prime\` へマージされると \`.github/workflows/release.yml\` が未タグの \`-pre.*\` を自動検知して注釈付きタグ作成・GitHub Pre-release 公開を行います。`
       : `プレリリース更新時は作業ブランチ上で \`bun run release:pre -- --no-push\` を実行してバージョン更新コミットを PR に同梱します。\`prime\` へマージされると、リリースワークフローが未タグの \`-pre.*\` を自動検知して検証・タグ作成・GitHub Pre-release 公開を行います。`;
 
+  const extraSections: string[] = [];
+  if (isPwaProject(options)) {
+    const dir = staticDir(options);
+    extraSections.push(`## Web / PWA 標準 4 点セット
+
+- **セーフエリア**: \`viewport-fit=cover\` と \`src/pwa.css\` の \`env(safe-area-inset-*)\` で画面端の余白を確保します。
+- **ウィンドウ コントロール オーバーレイ**: \`${dir}/manifest.webmanifest\` の \`display_override\` と \`env(titlebar-area-height)\` でタイトルバー領域と重ならないようにします。
+- **View Transitions**: \`src/core/viewTransition.${options.language}\` の \`runViewTransition\` で画面を切り替えます（非対応環境・動きを減らす設定では即時切替）。
+- **リッチインストール UI**: manifest の \`description\` と \`screenshots\`（wide / narrow）を表示します。\`${dir}/pwa/screenshot-wide.png\`（1280×720）と \`${dir}/pwa/screenshot-narrow.png\`（720×1280）は仮画像のため、実際の画面のスクリーンショットへ差し替えてください。`);
+  }
+  if (
+    options.projectType === "web" &&
+    options.webDeploy === "cloudflare-pages"
+  ) {
+    extraSections.push(`## 配備（Cloudflare Pages）
+
+\`.github/workflows/deploy.yml\` が次のとおり配備します（本番へは安定版のみ反映）。
+
+| 契機                                   | 配備先                         |
+| :------------------------------------- | :----------------------------- |
+| \`prime\` への push（PR マージ）           | プレビュー（\`--branch=preview\`） |
+| 安定版タグ \`vX.Y.Z\` の push             | 本番（\`--branch=prime\`）         |
+| 手動実行（\`workflow_dispatch\`）         | 選択した配備先（本番は安定版タグ選択時のみ） |
+
+初回のみ手動で設定してください。
+
+- Cloudflare Pages にプロジェクト \`${sanitizeSingleLine(options.name)}\` を作成し、本番ブランチを \`prime\` にする
+- GitHub リポジトリの Secrets に \`CLOUDFLARE_API_TOKEN\` と \`CLOUDFLARE_ACCOUNT_ID\` を登録する
+- セキュリティヘッダーは \`${staticDir(options)}/_headers\` で設定します`);
+  }
+  if (hasDownloadSite(options)) {
+    extraSections.push(`## 公式ダウンロードサイト（GitHub Pages）
+
+\`site/\` の静的ページを \`https://${downloadSiteHost(options)}/\` で公開します。安定版タグ \`vX.Y.Z\` のリリースワークフローが成功したときに \`.github/workflows/deploy-site.yml\` が配備します（手動実行も可）。
+
+初回のみ手動で設定してください。
+
+- リポジトリの Settings → Pages で Source を「GitHub Actions」にする
+- DNS に \`${downloadSiteHost(options)}\` の CNAME（\`${sanitizeSingleLine(options.githubOwner).toLowerCase()}.github.io\`）を登録する
+
+Linux 版の実行ファイル名・アイコン名は英字のプロジェクト名（\`${sanitizeSingleLine(options.name)}\`）に固定し、メニュー表示名は \`src-tauri/linux/${sanitizeSingleLine(options.name)}.desktop\` の \`Name\` で設定します。`);
+  }
+
   return `# ${safeTitle} — 開発ガイド
 
 ## 開発コマンド
@@ -400,7 +445,7 @@ ${dirSummary}
 ## リリース運用
 
 ${releaseGuide}
-
+${extraSections.map((section) => `\n${section}\n`).join("")}
 ## 関連ドキュメント
 
 - [エンドユーザー向け README](../README.md)
