@@ -2,6 +2,7 @@ import {
   escapeRustString,
   escapeTomlString,
   escapeYamlDoubleQuoted,
+  sanitizeSingleLine,
 } from "../escape.ts";
 import { generateDefaultTauriIcons } from "../tauriIcons.ts";
 import {
@@ -10,6 +11,31 @@ import {
   type ScaffoldOptions,
   toRustCrateIdent,
 } from "../types.ts";
+import {
+  generateDownloadSiteFiles,
+  releaseWorkflowName,
+} from "./downloadSite.ts";
+import { DEFAULT_FAVICON_SVG } from "./frontend.ts";
+
+/**
+ * Linux 向け `.desktop` エントリを生成する
+ *
+ * 実行ファイル名・アイコン名は英字の `mainBinaryName`（プロジェクト名）に固定し、
+ * メニューに表示する名前と説明だけを表示名（日本語可）で記載する。
+ */
+export function buildLinuxDesktopEntry(options: ScaffoldOptions): string {
+  const clean = (value: string) =>
+    sanitizeSingleLine(value).replace(/\\/g, "\\\\");
+  return `[Desktop Entry]
+Type=Application
+Name=${clean(options.appTitle)}
+Comment=${clean(options.description)}
+Exec=${options.name}
+Icon=${options.name}
+Terminal=false
+Categories=Utility;
+`;
+}
 
 /** Tauri v2 アプリ向けの既定最小権限 CSP */
 export const DEFAULT_TAURI_CSP =
@@ -120,6 +146,10 @@ strip = true
       linux: {
         deb: {
           section: "utils",
+          desktopTemplate: `linux/${options.name}.desktop`,
+        },
+        rpm: {
+          desktopTemplate: `linux/${options.name}.desktop`,
         },
       },
     },
@@ -349,7 +379,7 @@ jobs:
 `
     : "";
 
-  const releaseYml = `name: ${escapeYamlDoubleQuoted(`Release ${options.appTitle}`)}
+  const releaseYml = `name: ${escapeYamlDoubleQuoted(releaseWorkflowName(options))}
 
 on:
   push:
@@ -673,5 +703,10 @@ ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
     ...generateDefaultTauriIcons(),
     { path: ".github/workflows/ci.yml", content: ciYml },
     { path: ".github/workflows/release.yml", content: releaseYml },
+    {
+      path: `src-tauri/linux/${options.name}.desktop`,
+      content: buildLinuxDesktopEntry(options),
+    },
+    ...generateDownloadSiteFiles(options, DEFAULT_FAVICON_SVG),
   ];
 }

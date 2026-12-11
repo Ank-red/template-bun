@@ -253,3 +253,86 @@ export function generateDefaultTauriIcons(): GeneratedFile[] {
     { path: "src-tauri/icons/icon.icns", content: toBase64Content(icns) },
   ];
 }
+
+/**
+ * 背景色で塗りつぶしたキャンバス中央に既定アイコンを配置したスクリーンショット用プレースホルダー画像を描画する
+ */
+function renderPlaceholderScreenshotRgba(
+  width: number,
+  height: number,
+): Uint8Array {
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    rgba[i * 4] = 17;
+    rgba[i * 4 + 1] = 19;
+    rgba[i * 4 + 2] = 24;
+    rgba[i * 4 + 3] = 255;
+  }
+  const iconSize = Math.floor(Math.min(width, height) * 0.4);
+  const icon = renderDefaultIconRgba(iconSize);
+  const left = Math.floor((width - iconSize) / 2);
+  const top = Math.floor((height - iconSize) / 2);
+  for (let y = 0; y < iconSize; y++) {
+    for (let x = 0; x < iconSize; x++) {
+      const src = (y * iconSize + x) * 4;
+      if ((icon[src + 3] ?? 0) === 0) continue;
+      const dst = ((top + y) * width + (left + x)) * 4;
+      rgba[dst] = icon[src] ?? 0;
+      rgba[dst + 1] = icon[src + 1] ?? 0;
+      rgba[dst + 2] = icon[src + 2] ?? 0;
+      rgba[dst + 3] = 255;
+    }
+  }
+  return rgba;
+}
+
+/** PWA 用の既定画像（アイコン・インストール UI 用スクリーンショット）の寸法 */
+export const PWA_IMAGE_SIZES = {
+  icon192: 192,
+  icon512: 512,
+  wide: { width: 1280, height: 720 },
+  narrow: { width: 720, height: 1280 },
+} as const;
+
+/**
+ * Web App Manifest が参照する既定アイコン（192 / 512）とスクリーンショット（wide / narrow）を生成する
+ *
+ * スクリーンショットは差し替え前提のプレースホルダーとして既定アイコンを中央に配置する。
+ */
+export function generateDefaultPwaImages(dir: string): GeneratedFile[] {
+  const { icon192, icon512, wide, narrow } = PWA_IMAGE_SIZES;
+  return [
+    {
+      path: `${dir}/icon-192.png`,
+      content: toBase64Content(
+        encodeRgbaPng(icon192, icon192, renderDefaultIconRgba(icon192)),
+      ),
+    },
+    {
+      path: `${dir}/icon-512.png`,
+      content: toBase64Content(
+        encodeRgbaPng(icon512, icon512, renderDefaultIconRgba(icon512)),
+      ),
+    },
+    {
+      path: `${dir}/screenshot-wide.png`,
+      content: toBase64Content(
+        encodeRgbaPng(
+          wide.width,
+          wide.height,
+          renderPlaceholderScreenshotRgba(wide.width, wide.height),
+        ),
+      ),
+    },
+    {
+      path: `${dir}/screenshot-narrow.png`,
+      content: toBase64Content(
+        encodeRgbaPng(
+          narrow.width,
+          narrow.height,
+          renderPlaceholderScreenshotRgba(narrow.width, narrow.height),
+        ),
+      ),
+    },
+  ];
+}

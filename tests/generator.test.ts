@@ -1006,3 +1006,220 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     }
   });
 });
+
+describe("generateScaffoldFiles: Web / PWA 標準 4 点セットと出荷配備", () => {
+  test.each([
+    ["svelte-vite", "public", "index.html"],
+    ["sveltekit", "static", "src/app.html"],
+    ["vanilla", "public", "index.html"],
+  ] as const)(
+    "web + %s は manifest・画像・セーフエリア・View Transitions を備える",
+    (framework, dir, htmlPath) => {
+      const files = generateScaffoldFiles(
+        buildDefaultOptions(`demo-pwa-${framework}`, {
+          projectType: "web",
+          framework,
+          description: "PWA の説明",
+        }),
+      );
+      assertAllStructuredFilesValid(files);
+
+      const manifest = JSON.parse(
+        getFile(files, `${dir}/manifest.webmanifest`),
+      ) as {
+        description: string;
+        display_override: string[];
+        icons: Array<{ src: string; sizes: string }>;
+        screenshots: Array<{ src: string; sizes: string; form_factor: string }>;
+      };
+      expect(manifest.description).toBe("PWA の説明");
+      expect(manifest.display_override).toEqual([
+        "window-controls-overlay",
+        "standalone",
+      ]);
+      expect(manifest.screenshots.map((s) => s.form_factor).sort()).toEqual([
+        "narrow",
+        "wide",
+      ]);
+      for (const image of [...manifest.icons, ...manifest.screenshots]) {
+        const [w, h] = image.sizes.split("x").map(Number);
+        assertValidPng(
+          decodeBase64File(getFile(files, `${dir}/${image.src}`)),
+          w ?? 0,
+          h ?? 0,
+        );
+      }
+
+      const html = getFile(files, htmlPath);
+      expect(html).toContain("viewport-fit=cover");
+      expect(html).toContain(
+        '<link rel="manifest" href="./manifest.webmanifest" />',
+      );
+      expect(html).toContain(
+        '<meta name="description" content="PWA の説明" />',
+      );
+
+      const css = getFile(files, "src/pwa.css");
+      expect(css).toContain("env(safe-area-inset-top, 0px)");
+      expect(css).toContain("env(titlebar-area-height, 0px)");
+      expect(css).toContain("@view-transition");
+      expect(css).toContain("prefers-reduced-motion: reduce");
+
+      expect(getFile(files, "src/core/viewTransition.ts")).toContain(
+        'typeof document.startViewTransition !== "function"',
+      );
+      const entry =
+        framework === "sveltekit"
+          ? getFile(files, "src/routes/+layout.svelte")
+          : getFile(files, "src/main.ts");
+      expect(entry).toContain("pwa.css");
+      if (framework === "sveltekit") {
+        expect(entry).toContain("onNavigate");
+        expect(entry).toContain("document.startViewTransition");
+      } else if (framework === "svelte-vite") {
+        expect(getFile(files, "src/App.svelte")).toContain("runViewTransition");
+      } else {
+        expect(entry).toContain("runViewTransition(() =>");
+      }
+    },
+  );
+
+  test("Tauri では PWA ファイルを生成しない", () => {
+    const files = generateScaffoldFiles(
+      buildDefaultOptions("demo-tauri-nopwa", { projectType: "tauri" }),
+    );
+    const paths = files.map((f) => f.path);
+    expect(paths).not.toContain("public/manifest.webmanifest");
+    expect(paths).not.toContain("src/pwa.css");
+    expect(getFile(files, "index.html")).not.toContain("viewport-fit=cover");
+  });
+
+  test("Cloudflare Pages 配備は prime でプレビュー、安定版タグのみ本番、手動実行で配備先を選択できる", () => {
+    const files = generateScaffoldFiles(
+      buildDefaultOptions("demo-deploy", {
+        projectType: "web",
+        webDeploy: "cloudflare-pages",
+      }),
+    );
+    const yml = getFile(files, ".github/workflows/deploy.yml");
+    const wf = Bun.YAML.parse(yml) as {
+      on: {
+        push: { branches: string[]; tags: string[] };
+        workflow_dispatch: {
+          inputs: { target: { type: string; options: string[] } };
+        };
+      };
+      jobs: {
+        deploy: { if: string; steps: Array<{ with?: { command?: string } }> };
+      };
+    };
+    expect(wf.on.push.branches).toEqual(["prime"]);
+    expect(wf.on.push.tags).toEqual(["v*"]);
+    expect(wf.on.workflow_dispatch.inputs.target.type).toBe("choice");
+    expect(wf.on.workflow_dispatch.inputs.target.options).toEqual([
+      "preview",
+      "production",
+    ]);
+    expect(wf.jobs.deploy.if).toContain("!contains(github.ref_name, '-')");
+    expect(yml).toContain(`echo "branch=prime" >> "$GITHUB_OUTPUT"`);
+    expect(yml).toContain(`echo "branch=preview" >> "$GITHUB_OUTPUT"`);
+    expect(yml).toContain("^v[0-9]+\\.[0-9]+\\.[0-9]+$");
+    expect(wf.jobs.deploy.steps.at(-1)?.with?.command).toBe(
+      "pages deploy dist --project-name=demo-deploy --branch=${{ steps.target.outputs.branch }}",
+    );
+    expect(getFile(files, "public/_headers")).toContain(
+      "X-Content-Type-Options: nosniff",
+    );
+
+    const ciOnly = generateScaffoldFiles(
+      buildDefaultOptions("demo-ci-only", {
+        projectType: "web",
+        webDeploy: "ci-only",
+      }),
+    ).map((f) => f.path);
+    expect(ciOnly).not.toContain(".github/workflows/deploy.yml");
+    expect(ciOnly).not.toContain("public/_headers");
+  });
+});
+
+describe("generateScaffoldFiles: Public Tauri の配布サイトと Linux 名称", () => {
+  test("Public Tauri は <repo>.ank.red の配布サイトと安定版リリース連動の配備を生成する", () => {
+    const files = generateScaffoldFiles(
+      buildDefaultOptions("demo-desk", {
+        projectType: "tauri",
+        appTitle: "デモ デスク",
+        license: "GPL-3.0-only",
+      }),
+    );
+    assertAllStructuredFilesValid(files);
+    expect(getFile(files, "site/CNAME")).toBe("demo-desk.ank.red\n");
+    const site = getFile(files, "site/index.html");
+    expect(site).toContain(
+      'href="https://github.com/Ank-red/demo-desk/releases/latest"',
+    );
+    expect(site).toContain("デモ デスク");
+    expect(site).toContain(`ANKRED — "Creative be FREE"`);
+
+    const release = Bun.YAML.parse(
+      getFile(files, ".github/workflows/release.yml"),
+    ) as { name: string };
+    const deploySite = Bun.YAML.parse(
+      getFile(files, ".github/workflows/deploy-site.yml"),
+    ) as {
+      on: { workflow_run: { workflows: string[]; types: string[] } };
+      jobs: {
+        build: { if: string; steps: Array<{ with?: { path?: string } }> };
+      };
+    };
+    expect(deploySite.on.workflow_run.workflows).toEqual([release.name]);
+    expect(deploySite.on.workflow_run.types).toEqual(["completed"]);
+    expect(deploySite.jobs.build.if).toContain(
+      "github.event.workflow_run.conclusion == 'success'",
+    );
+    expect(deploySite.jobs.build.if).toContain(
+      "!contains(github.event.workflow_run.head_branch, '-')",
+    );
+    expect(deploySite.jobs.build.steps.at(-1)?.with?.path).toBe("site");
+  });
+
+  test("Linux は英字の実行ファイル名と、表示名を記載した .desktop を分離する", () => {
+    const files = generateScaffoldFiles(
+      buildDefaultOptions("demo-desk", {
+        projectType: "tauri",
+        appTitle: "デモ デスク",
+      }),
+    );
+    const conf = JSON.parse(getFile(files, "src-tauri/tauri.conf.json")) as {
+      mainBinaryName: string;
+      bundle: {
+        linux: {
+          deb: { desktopTemplate: string };
+          rpm: { desktopTemplate: string };
+        };
+      };
+    };
+    expect(conf.mainBinaryName).toBe("demo-desk");
+    expect(conf.bundle.linux.deb.desktopTemplate).toBe(
+      "linux/demo-desk.desktop",
+    );
+    expect(conf.bundle.linux.rpm.desktopTemplate).toBe(
+      "linux/demo-desk.desktop",
+    );
+    const desktop = getFile(files, "src-tauri/linux/demo-desk.desktop");
+    expect(desktop).toContain("Name=デモ デスク\n");
+    expect(desktop).toContain("Exec=demo-desk\n");
+    expect(desktop).toContain("Icon=demo-desk\n");
+  });
+
+  test("UNLICENSED（Private）の Tauri は配布サイトを生成しない", () => {
+    const paths = generateScaffoldFiles(
+      buildDefaultOptions("demo-private", {
+        projectType: "tauri",
+        license: "UNLICENSED",
+      }),
+    ).map((f) => f.path);
+    expect(paths.some((p) => p.startsWith("site/"))).toBe(false);
+    expect(paths).not.toContain(".github/workflows/deploy-site.yml");
+    expect(paths).toContain("src-tauri/linux/demo-private.desktop");
+  });
+});
