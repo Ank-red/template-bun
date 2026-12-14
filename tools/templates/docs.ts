@@ -143,24 +143,6 @@ export const COMMIT_RULES_MD = `コミットメッセージの先頭には次の
 - \`Add:\` / \`Change:\` / \`Fix:\` / \`Remove:\` の 1 行目には関数名・ファイル名・技術用語を書かず、使う人から見た変化を平易な日本語で書く。技術的な詳細は PR 本文に記載する。
 - \`Dev:\` も後から \`git log\` で意図が分かる平易な日本語で書く。`;
 
-function buildClaudeMd(options: ScaffoldOptions): string {
-  const isRust = options.projectType === "rust-crate";
-  const runtimeRule = isRust
-    ? "- **ツールチェーン**: Rust は `cargo`、補助スクリプトは `bun` を使用する（`npm` / `npx` / `pnpm` / `yarn` は使用しない）。"
-    : "- **ランタイム**: `bun` に統一する（`npm` / `npx` / `pnpm` / `yarn` は使用しない）。";
-  return `# CLAUDE.md
-
-このリポジトリの作業規約の正本は [\`AGENTS.md\`](./AGENTS.md) です。作業開始前に必ず参照してください。本ファイルと \`AGENTS.md\` の内容が食い違う場合は \`AGENTS.md\` を優先します。
-
-## 最小必須ルール
-
-${runtimeRule}
-- **ブランチ**: デフォルトブランチは \`prime\`。\`prime\` への直接コミット・直接 push はせず、1 変更・1 ブランチ・1 PR（\`gh pr create --base prime\`）で進める。
-- **コミット**: 接頭辞は \`Add:\` / \`Change:\` / \`Fix:\` / \`Remove:\` / \`Dev:\` の 5 種のみ。前 4 種の 1 行目は関数名・ファイル名・技術用語を書かず、使う人から見た変化を平易な日本語で書く（使う人から見た挙動が変わらない変更は \`Dev:\`）。
-- **検証**: PR 前に \`AGENTS.md\` の検証ゲートをエラー・警告ゼロで通過させる。
-`;
-}
-
 function buildCodingStandardsMd(options: ScaffoldOptions): string {
   const safeTitle = escapeMarkdownText(options.appTitle);
   const stackRefs = buildStackRefs(options)
@@ -494,13 +476,12 @@ context*.md
 }
 
 /**
- * 共通ドキュメント（`AGENTS.md` / `CLAUDE.md` / `README.md` / `README/DEVELOPMENT.md` / `README/CODING_STANDARDS.md` / `README/img/overview.svg` / `.gitignore` / `LICENSE`）を生成する
+ * 共通ドキュメント（`AGENTS.md` / `README.md` / `README/DEVELOPMENT.md` / `README/CODING_STANDARDS.md` / `README/img/overview.svg` / `.gitignore` / `LICENSE`）を生成する
  */
 export function generateDocFiles(options: ScaffoldOptions): GeneratedFile[] {
   const files: GeneratedFile[] = [
     { path: ".gitignore", content: buildGitignore(options) },
     { path: "AGENTS.md", content: buildAgentsMd(options) },
-    { path: "CLAUDE.md", content: buildClaudeMd(options) },
     { path: "README.md", content: buildReadmeMd(options) },
     { path: "README/DEVELOPMENT.md", content: buildDevelopmentMd(options) },
     {

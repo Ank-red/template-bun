@@ -68,7 +68,8 @@ describe("writeScaffold: 実ディレクトリ書き出し＆生成物検証", (
           isBunProject: projectType !== "rust-crate",
           formatFiles: true,
         });
-        expect(existsSync(path.join(tempDir, "CLAUDE.md"))).toBe(true);
+        expect(existsSync(path.join(tempDir, "AGENTS.md"))).toBe(true);
+        expect(existsSync(path.join(tempDir, "CLAUDE.md"))).toBe(false);
         const check = Bun.spawnSync(["bun", "fmt", "--check"], {
           cwd: tempDir,
           stdout: "pipe",

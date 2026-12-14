@@ -935,9 +935,6 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(selfAgents).not.toContain("Handler One");
     expect(selfAgents).not.toContain("Processor");
     expect(selfAgents).toContain("## 6. コミット規約");
-    expect(
-      await Bun.file(new URL("../CLAUDE.md", import.meta.url)).text(),
-    ).toContain("[`AGENTS.md`](./AGENTS.md)");
     expect(selfAgents).toContain("1 変更 1 ブランチ 1 PR");
 
     // 全生成テンプレートの検証
@@ -966,10 +963,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       expect(agentsMd).not.toContain("Processor");
       expect(agentsMd).toContain("## 5. コミット規約");
       expect(agentsMd).toContain("| `Dev:`");
-
-      const claudeMd = getFile(files, "CLAUDE.md");
-      expect(claudeMd).toContain("[`AGENTS.md`](./AGENTS.md)");
-      expect(claudeMd).toContain("gh pr create --base prime");
+      expect(files.some((f) => f.path === "CLAUDE.md")).toBe(false);
+      expect(files.some((f) => f.path === "GEMINI.md")).toBe(false);
       expect(getFile(files, "README.md")).toContain(
         `ANKRED — "Creative be FREE"`,
       );
