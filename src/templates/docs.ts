@@ -322,7 +322,7 @@ bun run check:ci  # CI 用チェック（書き込みなし）
 bun run build     # 本番ビルド
 bun run preview   # ビルド成果物のローカル確認
 \`\`\``;
-    dirSummary = `- \`src/\`: アプリ本体（\`core/\`, \`states/\`, コンポーネント等）
+    dirSummary = `- \`src/\`: アプリ本体（\`views/\`, \`components/\`, \`states/\`, \`core/\`）
 - \`README.md\`: エンドユーザー向けガイド（ビルド時に \`__APP_README_HTML__\` として内蔵）
 - \`README/img/\`: ガイド用画像アセット
 - \`.github/workflows/ci.yml\`: PR / \`prime\` 向け検証 CI`;
@@ -369,7 +369,7 @@ cargo test
 
   const releaseGuide =
     options.projectType === "rust-crate"
-      ? `プレリリース更新時は作業ブランチ上で \`Cargo.toml\` のバージョンを更新（または \`bun run ../toolkit-dev/tools/release.ts pre --no-push\`）して PR を作成します。\`prime\` へマージされると \`.github/workflows/release.yml\` が未タグの \`-pre.*\` を自動検知して注釈付きタグ作成・GitHub Pre-release 公開を行います。`
+      ? `プレリリース更新時は作業ブランチ上で \`Cargo.toml\` のバージョンを更新（または \`bun run ../toolkit-dev/src/release.ts pre --no-push\`）して PR を作成します。\`prime\` へマージされると \`.github/workflows/release.yml\` が未タグの \`-pre.*\` を自動検知して注釈付きタグ作成・GitHub Pre-release 公開を行います。`
       : `プレリリース更新時は作業ブランチ上で \`bun run release:pre -- --no-push\` を実行してバージョン更新コミットを PR に同梱します。\`prime\` へマージされると、リリースワークフローが未タグの \`-pre.*\` を自動検知して検証・タグ作成・GitHub Pre-release 公開を行います。`;
 
   const extraSections: string[] = [];

@@ -43,4 +43,4 @@
 - **出力の正規化**: 生成される JSON は 2 スペースインデント＋末尾改行、テキストファイルは LF 改行＋末尾改行で統一する。`base64:` で始まるバイナリペイロードはそのまま保持する。
 - **全テンプレート入力のエスケープ徹底**: `appTitle`, `description`, `version`, `license`, `githubOwner`, `tauriIdentifier` 等のユーザー由来値は必ず `src/escape.ts` を通してフォーマット別に安全化し、DOM 構築でも `innerHTML` を使用しない。
 - **最小構成の原則**: 選択されなかった機能（例: Tauri なしの `src-tauri/`、JS `checkJs` 無効時の不要な TS 依存、`pubkey` 未設定時の Tauri Updater 依存、単純な `tauri` エイリアススクリプト等）を一切出力しない。
-- **依存バージョン定数の一元管理**: テンプレートが参照する `@ankred/toolkit-dev` タグや主要パッケージバージョンは `src/types.ts` の定数へ集約し、更新箇所を 1 箇所に保つ。
+- **依存バージョン定数の一元管理**: テンプレートが参照する `@ankred/toolkit-dev` 参照先や主要パッケージバージョンは `src/types.ts` の定数へ集約し、更新箇所を 1 箇所に保つ。
