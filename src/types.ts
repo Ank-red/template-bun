@@ -5,7 +5,7 @@ export type ProjectType = "web" | "tauri" | "bun-lib" | "rust-crate";
 export type ScriptLanguage = "ts" | "js";
 
 /** フロントエンドフレームワーク（Web / Tauri 時） */
-export type FrontendFramework = "svelte-vite" | "sveltekit" | "vanilla";
+export type FrontendFramework = "svelte-vite" | "vanilla";
 
 /** UI フレームワーク（Web / Tauri 時） */
 export type UiLibrary = "beercss" | "none";
@@ -69,8 +69,6 @@ export const DEFAULT_VERSIONS = {
   nodeTypes: "^26.6.11",
   svelte: "^5.60.2",
   vitePluginSvelte: "^7.3.3",
-  svelteKit: "^2.70.4",
-  adapterStatic: "^3.0.11",
   tsconfigSvelte: "^5.0.9",
   svelteCheck: "^4.7.9",
   vite: "^8.4.1",

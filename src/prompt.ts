@@ -30,7 +30,6 @@ const VALID_TYPES: readonly ProjectType[] = [
 const VALID_LANGS: readonly ScriptLanguage[] = ["ts", "js"];
 const VALID_FRAMEWORKS: readonly FrontendFramework[] = [
   "svelte-vite",
-  "sveltekit",
   "vanilla",
 ];
 const VALID_UIS: readonly UiLibrary[] = ["beercss", "none"];
@@ -541,7 +540,7 @@ export async function runInteractiveWizard(
       (await askChoice<ProjectType>(
         "1. プロジェクト種別を選択してください:",
         [
-          { value: "web", desc: "Web アプリ (Vite + Svelte 5 / SvelteKit)" },
+          { value: "web", desc: "Web アプリ (Vite + Svelte 5)" },
           { value: "tauri", desc: "Tauri v2 デスクトップアプリ (Rust + UI)" },
           { value: "bun-lib", desc: "Bun CLI / ライブラリ" },
           { value: "rust-crate", desc: "Pure Rust ライブラリクレート" },
@@ -584,7 +583,6 @@ export async function runInteractiveWizard(
           "3. フロントエンド構成を選択してください:",
           [
             { value: "svelte-vite", desc: "Svelte 5 + Vite SPA" },
-            { value: "sveltekit", desc: "SvelteKit (adapter-static SPA)" },
             { value: "vanilla", desc: "フレームワークなし (Vite のみ)" },
           ],
           defaults.framework,

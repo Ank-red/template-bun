@@ -8,12 +8,12 @@ import {
   escapeTomlString,
   escapeYamlDoubleQuoted,
   sanitizeSingleLine,
-} from "../tools/escape.ts";
-import { generateScaffoldFiles } from "../tools/generator.ts";
-import { buildDefaultOptions } from "../tools/prompt.ts";
-import { PROPRIETARY_LICENSE_TEXT } from "../tools/templates/docs.ts";
-import { DEFAULT_TAURI_CSP } from "../tools/templates/tauri.ts";
-import { DEFAULT_VERSIONS, type GeneratedFile } from "../tools/types.ts";
+} from "../src/escape.ts";
+import { generateScaffoldFiles } from "../src/generator.ts";
+import { buildDefaultOptions } from "../src/prompt.ts";
+import { PROPRIETARY_LICENSE_TEXT } from "../src/templates/docs.ts";
+import { DEFAULT_TAURI_CSP } from "../src/templates/tauri.ts";
+import { DEFAULT_VERSIONS, type GeneratedFile } from "../src/types.ts";
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -163,11 +163,11 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(pkg.scripts.tauri).toBeUndefined();
     expect(pkg.dependencies.beercss).toBeDefined();
 
-    const viteEnv = getFile(files, "src/vite-env.d.ts");
-    expect(viteEnv).toContain('import type {} from "beercss";');
-    expect(viteEnv).toContain("__APP_CHANGELOG__");
-    expect(viteEnv).toContain("__APP_README_HTML__");
-    expect(viteEnv).toContain("__APP_README_TOC__");
+    const appDts = getFile(files, "src/app.d.ts");
+    expect(appDts).toContain('import type {} from "beercss";');
+    expect(appDts).toContain("__APP_CHANGELOG__");
+    expect(appDts).toContain("__APP_README_HTML__");
+    expect(appDts).toContain("__APP_README_TOC__");
 
     const viteConfig = getFile(files, "vite.config.ts");
     expect(viteConfig).toContain("includeChangelog: true");
@@ -193,11 +193,11 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(wranglerToml).not.toContain("bucket =");
   });
 
-  test("web + sveltekit + cloudflare-pages + ui:none は最小 CSS・static/favicon・ci.yml を生成する", () => {
-    const opts = buildDefaultOptions("demo-kit-pages", {
+  test("web + svelte-vite + cloudflare-pages + ui:none は最小 CSS・public/favicon・ci.yml を生成する", () => {
+    const opts = buildDefaultOptions("demo-vite-pages", {
       projectType: "web",
       language: "ts",
-      framework: "sveltekit",
+      framework: "svelte-vite",
       ui: "none",
       webDeploy: "cloudflare-pages",
     });
@@ -205,39 +205,36 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     assertAllStructuredFilesValid(files);
 
     const paths = files.map((f) => f.path);
-    expect(paths).toContain("static/favicon.svg");
+    expect(paths).toContain("public/favicon.svg");
     expect(paths).toContain("src/app.css");
     expect(paths).toContain(".github/workflows/ci.yml");
     expect(paths).toContain(".github/workflows/deploy.yml");
-    expect(getFile(files, "src/app.html")).toContain(
+    expect(getFile(files, "index.html")).toContain(
       '<link rel="icon" type="image/svg+xml" href="./favicon.svg" />',
     );
-    expect(getFile(files, "src/routes/+layout.svelte")).toContain(
-      'import "../app.css";',
-    );
-    const pageSvelte = getFile(files, "src/routes/+page.svelte");
-    expect(pageSvelte).not.toContain('class="responsive"');
-    expect(pageSvelte).toContain('class="app-shell"');
-    expect(pageSvelte).toContain("使い方ガイド");
+    expect(getFile(files, "src/main.ts")).toContain('import "./app.css";');
+    const appSvelte = getFile(files, "src/App.svelte");
+    expect(appSvelte).not.toContain('class="responsive"');
+    expect(appSvelte).toContain('class="app-shell"');
+    expect(appSvelte).toContain("使い方ガイド");
 
     const pkg = JSON.parse(getFile(files, "package.json")) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts.dev).toBe("bun --bun vite dev");
-    expect(pkg.scripts.prepare).toBe("bun --bun svelte-kit sync || echo ''");
+    expect(pkg.scripts.dev).toBe("bun --bun vite");
     expect(pkg.scripts["check:svelte"]).toBe(
-      "bun --bun svelte-kit sync && bun --bun svelte-check --tsconfig ./tsconfig.json",
+      "bun --bun svelte-check --tsconfig ./tsconfig.json",
     );
 
     const wranglerToml = getFile(files, "wrangler.toml");
-    expect(wranglerToml).toContain('pages_build_output_dir = "./build"');
+    expect(wranglerToml).toContain('pages_build_output_dir = "./dist"');
   });
 
-  test("web + sveltekit + ts + none + ci-only (useCommonDocs: false)", () => {
-    const opts = buildDefaultOptions("demo-kit", {
+  test("web + svelte-vite + ts + none + ci-only (useCommonDocs: false)", () => {
+    const opts = buildDefaultOptions("demo-vite-ci", {
       projectType: "web",
       language: "ts",
-      framework: "sveltekit",
+      framework: "svelte-vite",
       ui: "none",
       webDeploy: "ci-only",
       useCommonDocs: false,
@@ -246,7 +243,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     assertAllStructuredFilesValid(files);
 
     const paths = files.map((f) => f.path);
-    expect(paths).toContain("svelte.config.js");
+    expect(paths).not.toContain("svelte.config.js");
     expect(paths).toContain(".github/workflows/ci.yml");
     expect(paths).not.toContain("wrangler.toml");
     expect(paths).not.toContain(".github/workflows/deploy.yml");
@@ -310,13 +307,13 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       }),
     );
     assertAllStructuredFilesValid(jsCheckFiles);
-    expect(jsCheckFiles.map((f) => f.path)).toContain("src/vite-env.d.ts");
+    expect(jsCheckFiles.map((f) => f.path)).toContain("src/app.d.ts");
     const jsTsConfig = JSON.parse(getFile(jsCheckFiles, "tsconfig.json")) as {
       compilerOptions: { resolveJsonModule?: boolean; checkJs?: boolean };
     };
     expect(jsTsConfig.compilerOptions.resolveJsonModule).toBe(true);
     expect(jsTsConfig.compilerOptions.checkJs).toBe(true);
-    expect(getFile(jsCheckFiles, "src/vite-env.d.ts")).toContain(
+    expect(getFile(jsCheckFiles, "src/app.d.ts")).toContain(
       "__APP_README_HTML__",
     );
 
@@ -339,7 +336,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(pkg.scripts["check:ci"]).toBe("bun fmt --check");
   });
 
-  test("web + svelte-vite + js (checkJs 有効) で @tsconfig/svelte と src/vite-env.d.ts が生成される", () => {
+  test("web + svelte-vite + js (checkJs 有効) で @tsconfig/svelte と src/app.d.ts が生成される", () => {
     const opts = buildDefaultOptions("demo-svelte-js", {
       projectType: "web",
       language: "js",
@@ -368,14 +365,14 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     };
     expect(tsconfig.extends).toBe("@tsconfig/svelte/tsconfig.json");
     expect(tsconfig.compilerOptions.resolveJsonModule).toBe(true);
-    expect(getFile(files, "src/vite-env.d.ts")).toContain("__APP_TITLE__");
+    expect(getFile(files, "src/app.d.ts")).toContain("__APP_TITLE__");
   });
 
   test("tauri: 既定（pubkey 未設定）ではローカルビルド安全構成・6種有効アイコン・ci.yml・tauriCompat を生成する", () => {
     const opts = buildDefaultOptions("demo-desktop", {
       projectType: "tauri",
       language: "ts",
-      framework: "sveltekit",
+      framework: "svelte-vite",
       ui: "beercss",
       tauriUpdater: true,
     });
@@ -389,9 +386,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(getFile(files, "src/core/tauriCompat.ts")).toContain(
       "__TAURI_INTERNALS__",
     );
-    expect(getFile(files, "src/routes/+page.svelte")).toContain(
-      "fetchAppStatus",
-    );
+    expect(getFile(files, "src/App.svelte")).toContain("fetchAppStatus");
 
     // pubkey 未設定時は Updater 依存と plugins.updater を出力しない
     const pkg = JSON.parse(getFile(files, "package.json")) as {
@@ -400,7 +395,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     };
     expect(pkg.dependencies["@tauri-apps/plugin-updater"]).toBeUndefined();
     expect(pkg.scripts.tauri).toBeUndefined();
-    expect(pkg.scripts.dev).toBe("bun --bun vite dev");
+    expect(pkg.scripts.dev).toBe("bun --bun vite");
 
     const cargoToml = getFile(files, "src-tauri/Cargo.toml");
     expect(cargoToml).not.toContain("tauri-plugin-updater");
@@ -680,14 +675,6 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         description: evilDesc,
       },
       {
-        ...buildDefaultOptions("evil-web-kit", {
-          projectType: "web",
-          framework: "sveltekit",
-        }),
-        appTitle: evilTitle,
-        description: evilDesc,
-      },
-      {
         ...buildDefaultOptions("evil-web-vanilla", {
           projectType: "web",
           framework: "vanilla",
@@ -752,7 +739,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
           const closingCount = file.content.split("</script>").length - 1;
           expect(closingCount).toBe(1);
         }
-        if (file.path === "index.html" || file.path === "src/app.html") {
+        if (file.path === "index.html") {
           const titleMatch = /<title>([^<]*)<\/title>/.exec(file.content);
           expect(titleMatch).not.toBeNull();
           expect(titleMatch?.[1]).not.toContain("\n");
@@ -762,14 +749,18 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     }
 
     // Cargo.toml が TOML として正しく description を保持し、[injected] セクションが生成されないこと
-    const tauriFiles = generateScaffoldFiles(cases[3]!);
+    const tauriCase = cases.find((c) => c.name === "evil-tauri");
+    expect(tauriCase).toBeDefined();
+    const tauriFiles = generateScaffoldFiles(tauriCase!);
     const parsedTauriCargo = Bun.TOML.parse(
       getFile(tauriFiles, "src-tauri/Cargo.toml"),
     ) as { package: { description: string }; injected?: unknown };
     expect(parsedTauriCargo.package.description).toBe(evilDesc);
     expect(parsedTauriCargo.injected).toBeUndefined();
 
-    const rustFiles = generateScaffoldFiles(cases[5]!);
+    const rustCase = cases.find((c) => c.name === "evil-rust");
+    expect(rustCase).toBeDefined();
+    const rustFiles = generateScaffoldFiles(rustCase!);
     const parsedRustCargo = Bun.TOML.parse(
       getFile(rustFiles, "Cargo.toml"),
     ) as {
@@ -1005,7 +996,6 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
 describe("generateScaffoldFiles: Web / PWA 標準 4 点セットと出荷配備", () => {
   test.each([
     ["svelte-vite", "public", "index.html"],
-    ["sveltekit", "static", "src/app.html"],
     ["vanilla", "public", "index.html"],
   ] as const)(
     "web + %s は manifest・画像・セーフエリア・View Transitions を備える",
@@ -1063,15 +1053,9 @@ describe("generateScaffoldFiles: Web / PWA 標準 4 点セットと出荷配備"
       expect(getFile(files, "src/core/viewTransition.ts")).toContain(
         'typeof document.startViewTransition !== "function"',
       );
-      const entry =
-        framework === "sveltekit"
-          ? getFile(files, "src/routes/+layout.svelte")
-          : getFile(files, "src/main.ts");
+      const entry = getFile(files, "src/main.ts");
       expect(entry).toContain("pwa.css");
-      if (framework === "sveltekit") {
-        expect(entry).toContain("onNavigate");
-        expect(entry).toContain("document.startViewTransition");
-      } else if (framework === "svelte-vite") {
+      if (framework === "svelte-vite") {
         expect(getFile(files, "src/App.svelte")).toContain("runViewTransition");
       } else {
         expect(entry).toContain("runViewTransition(() =>");

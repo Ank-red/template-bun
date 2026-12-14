@@ -4,14 +4,14 @@
  */
 
 import path from "node:path";
-import { generateScaffoldFiles } from "./tools/generator.ts";
+import { generateScaffoldFiles } from "./src/generator.ts";
 import {
   buildDefaultOptions,
   parseCliArgs,
   runInteractiveWizard,
-} from "./tools/prompt.ts";
-import { normalizeProjectName } from "./tools/types.ts";
-import { writeScaffold } from "./tools/writer.ts";
+} from "./src/prompt.ts";
+import { normalizeProjectName } from "./src/types.ts";
+import { writeScaffold } from "./src/writer.ts";
 
 function printHelp(): void {
   console.log(
@@ -25,7 +25,7 @@ function printHelp(): void {
       "主なオプション:",
       "  --type <web|tauri|bun-lib|rust-crate>     プロジェクト種別",
       "  --lang <ts|js>                            言語（rust-crate 以外）",
-      "  --framework <svelte-vite|sveltekit|vanilla> フロントエンド構成",
+      "  --framework <svelte-vite|vanilla>         フロントエンド構成",
       "  --ui <beercss|none>                       UI ライブラリ",
       "  --deploy <cloudflare-pages|ci-only>       Web デプロイ構成",
       "  --identifier <ID>                         Tauri identifier",

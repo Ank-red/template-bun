@@ -13,10 +13,10 @@ export function isPwaProject(options: ScaffoldOptions): boolean {
 }
 
 /**
- * 静的ファイルの配置先ディレクトリ（SvelteKit は `static/`、それ以外は `public/`）
+ * 静的ファイルの配置先ディレクトリ（常に `public/`）
  */
-export function staticDir(options: ScaffoldOptions): string {
-  return options.framework === "sveltekit" ? "static" : "public";
+export function staticDir(_options?: ScaffoldOptions): string {
+  return "public";
 }
 
 /**

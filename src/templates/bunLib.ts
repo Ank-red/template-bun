@@ -42,7 +42,7 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
     },
     exports: {
       ".": `./index.${ext}`,
-      "./hello": `./tools/hello.${ext}`,
+      "./hello": `./src/hello.${ext}`,
     },
     author: {
       name: "ANKRED",
@@ -155,10 +155,10 @@ export function formatGreeting(target) {
 }
 `;
 
-  const indexContent = `export { formatGreeting } from "./tools/hello.${ext}";\n`;
+  const indexContent = `export { formatGreeting } from "./src/hello.${ext}";\n`;
 
   const cliContent = `#!/usr/bin/env bun
-import { formatGreeting } from "./tools/hello.${ext}";
+import { formatGreeting } from "./src/hello.${ext}";
 
 const target = Bun.argv[2] ?? ${escapeJsString(options.appTitle)};
 console.log(formatGreeting(target));
@@ -168,7 +168,7 @@ console.log(formatGreeting(target));
   const escapedGreetingJs = escapeJsString(`Hello, ${options.name}!`);
 
   const testContent = `import { describe, expect, test } from "bun:test";
-import { formatGreeting } from "../tools/hello.${ext}";
+import { formatGreeting } from "../src/hello.${ext}";
 
 describe("formatGreeting", () => {
   test("指定した名前で挨拶文字列を生成する", () => {
@@ -344,7 +344,7 @@ ${privateGuardStep}      - name: Checkout repository
 `;
 
   files.push(
-    { path: `tools/hello.${ext}`, content: helloContent },
+    { path: `src/hello.${ext}`, content: helloContent },
     { path: `index.${ext}`, content: indexContent },
     { path: `cli.${ext}`, content: cliContent },
     { path: `tests/hello.test.${ext}`, content: testContent },

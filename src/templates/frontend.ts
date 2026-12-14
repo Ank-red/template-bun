@@ -194,20 +194,16 @@ export function generateFrontendFiles(
     isTauri &&
     options.tauriUpdater &&
     Boolean(options.tauriUpdaterPubkey?.trim());
-  const isSvelteKit = options.framework === "sveltekit";
-  const isSvelte =
-    options.framework === "svelte-vite" || options.framework === "sveltekit";
+  const isSvelte = options.framework === "svelte-vite";
   const useBeerCss = options.ui === "beercss";
   const useTypeCheck = isTs || options.jsCheckJs;
-  const devPort = isSvelteKit ? 1420 : 5173;
-  const distDir = isSvelteKit ? "build" : "dist";
+  const devPort = 5173;
+  const distDir = "dist";
   const mainClass = useBeerCss ? "responsive" : "app-shell";
   const isPwa = isPwaProject(options);
   const viewport = isPwa
     ? PWA_VIEWPORT
-    : isSvelteKit
-      ? "width=device-width, initial-scale=1"
-      : "width=device-width, initial-scale=1.0";
+    : "width=device-width, initial-scale=1.0";
   const pwaHead = isPwa ? `\n${buildPwaHeadTags(options, "    ")}` : "";
   const pwaCssImport = (base: string, indent = "") =>
     isPwa ? `${indent}import "${base}pwa.css";\n` : "";
@@ -246,11 +242,7 @@ export function generateFrontendFiles(
     }
   }
 
-  if (isSvelteKit) {
-    devDependencies["@sveltejs/adapter-static"] =
-      DEFAULT_VERSIONS.adapterStatic;
-    devDependencies["@sveltejs/kit"] = DEFAULT_VERSIONS.svelteKit;
-  } else if (isSvelte && useTypeCheck) {
+  if (isSvelte && useTypeCheck) {
     devDependencies["@tsconfig/svelte"] = DEFAULT_VERSIONS.tsconfigSvelte;
   }
 
@@ -268,23 +260,17 @@ export function generateFrontendFiles(
   }
 
   const scripts: Record<string, string> = {
-    dev: isSvelteKit ? "bun --bun vite dev" : "bun --bun vite",
+    dev: "bun --bun vite",
     build: "bun --bun vite build",
     preview: "bun --bun vite preview",
   };
 
-  if (isSvelteKit) {
-    scripts.prepare = "bun --bun svelte-kit sync || echo ''";
-  }
-
   if (isSvelte && useTypeCheck) {
-    const svelteCheckCmd = isSvelteKit
-      ? "bun --bun svelte-kit sync && bun --bun svelte-check --tsconfig ./tsconfig.json"
-      : "bun --bun svelte-check --tsconfig ./tsconfig.json";
     scripts.check = "bun run check:svelte && bun check --no-script && bun fmt";
     scripts["check:ci"] =
       "bun run check:svelte && bun check --no-script && bun fmt --check";
-    scripts["check:svelte"] = svelteCheckCmd;
+    scripts["check:svelte"] =
+      "bun --bun svelte-check --tsconfig ./tsconfig.json";
   } else if (useTypeCheck) {
     scripts.check = "bun check --no-script && bun fmt";
     scripts["check:ci"] = "bun check --no-script && bun fmt --check";
@@ -345,7 +331,7 @@ export function generateFrontendFiles(
   const files: GeneratedFile[] = [
     { path: "package.json", content: `${JSON.stringify(pkg, null, 2)}\n` },
     {
-      path: isSvelteKit ? "static/favicon.svg" : "public/favicon.svg",
+      path: "public/favicon.svg",
       content: DEFAULT_FAVICON_SVG,
     },
   ];
@@ -365,73 +351,41 @@ export function generateFrontendFiles(
 
   // TypeScript / JavaScript (checkJs) 設定
   if (useTypeCheck) {
-    if (isSvelteKit) {
-      const tsconfig = {
-        extends: "./.svelte-kit/tsconfig.json",
-        compilerOptions: {
-          allowArbitraryExtensions: true,
-          allowImportingTsExtensions: true,
-          allowJs: true,
-          checkJs: true,
-          erasableSyntaxOnly: true,
-          esModuleInterop: true,
-          forceConsistentCasingInFileNames: true,
-          moduleDetection: "force",
-          moduleResolution: "bundler",
-          noFallthroughCasesInSwitch: true,
-          noUnusedLocals: true,
-          noUnusedParameters: true,
-          resolveJsonModule: true,
-          skipLibCheck: true,
-          sourceMap: true,
-          strict: true,
-        },
-      };
-      files.push({
-        path: "tsconfig.json",
-        content: `${JSON.stringify(tsconfig, null, 2)}\n`,
-      });
-    } else {
-      const tsconfig = {
-        ...(isSvelte ? { extends: "@tsconfig/svelte/tsconfig.json" } : {}),
-        compilerOptions: {
-          target: "ES2023",
-          lib: ["ES2023", "DOM", "DOM.Iterable"],
-          module: "ESNext",
-          moduleResolution: "bundler",
-          types: [
-            ...(isSvelte ? ["svelte"] : []),
-            "vite/client",
-            "bun",
-            "node",
-          ],
-          allowArbitraryExtensions: true,
-          allowImportingTsExtensions: true,
-          allowJs: true,
-          checkJs: true,
-          erasableSyntaxOnly: true,
-          moduleDetection: "force",
-          noEmit: true,
-          noFallthroughCasesInSwitch: true,
-          noUnusedLocals: true,
-          noUnusedParameters: true,
-          resolveJsonModule: true,
-          skipLibCheck: true,
-          strict: true,
-          verbatimModuleSyntax: true,
-        },
-        include: [
-          "src/**/*.ts",
-          "src/**/*.js",
-          ...(isSvelte ? ["src/**/*.svelte"] : []),
-          `vite.config.${ext}`,
-        ],
-      };
-      files.push({
-        path: "tsconfig.json",
-        content: `${JSON.stringify(tsconfig, null, 2)}\n`,
-      });
-    }
+    const tsconfig = {
+      ...(isSvelte ? { extends: "@tsconfig/svelte/tsconfig.json" } : {}),
+      compilerOptions: {
+        target: "ES2023",
+        lib: ["ES2023", "DOM", "DOM.Iterable"],
+        module: "ESNext",
+        moduleResolution: "bundler",
+        types: [...(isSvelte ? ["svelte"] : []), "vite/client", "bun", "node"],
+        allowArbitraryExtensions: true,
+        allowImportingTsExtensions: true,
+        allowJs: true,
+        checkJs: true,
+        erasableSyntaxOnly: true,
+        moduleDetection: "force",
+        noEmit: true,
+        noFallthroughCasesInSwitch: true,
+        noUnusedLocals: true,
+        noUnusedParameters: true,
+        resolveJsonModule: true,
+        skipLibCheck: true,
+        strict: true,
+        verbatimModuleSyntax: true,
+      },
+      include: [
+        "src/**/*.ts",
+        "src/**/*.js",
+        "src/**/*.d.ts",
+        ...(isSvelte ? ["src/**/*.svelte"] : []),
+        `vite.config.${ext}`,
+      ],
+    };
+    files.push({
+      path: "tsconfig.json",
+      content: `${JSON.stringify(tsconfig, null, 2)}\n`,
+    });
 
     // グローバル型宣言（TS および JS + checkJs の双方で生成）
     const beerRef = useBeerCss ? 'import type {} from "beercss";\n\n' : "";
@@ -473,22 +427,16 @@ ${tauriWindowDecl}  const __APP_TITLE__: string;
 export {};
 `;
     files.push({
-      path: isSvelteKit ? "src/app.d.ts" : "src/vite-env.d.ts",
+      path: "src/app.d.ts",
       content: dtsContent,
     });
   }
 
   // Vite 設定
-  const viteImport = isSvelteKit
-    ? 'import { sveltekit } from "@sveltejs/kit/vite";'
-    : isSvelte
-      ? 'import { svelte } from "@sveltejs/vite-plugin-svelte";'
-      : "";
-  const vitePlugins = isSvelteKit
-    ? "[sveltekit()]"
-    : isSvelte
-      ? "[svelte()]"
-      : "[]";
+  const viteImport = isSvelte
+    ? 'import { svelte } from "@sveltejs/vite-plugin-svelte";'
+    : "";
+  const vitePlugins = isSvelte ? "[svelte()]" : "[]";
   const viteServer = isTauri
     ? `  clearScreen: false,
   server: {
@@ -671,83 +619,7 @@ ${tauriBadgeMarkup}  </header>
 `;
   };
 
-  if (isSvelteKit) {
-    const svelteConfig = `import adapter from "@sveltejs/adapter-static";
-import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
-
-/** @type {import("@sveltejs/kit").Config} */
-const config = {
-  preprocess: vitePreprocess(),
-  kit: {
-    adapter: adapter({
-      fallback: "index.html",
-    }),
-  },
-};
-
-export default config;
-`;
-    const appHtml = `<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="${viewport}" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />${pwaHead}
-    <title>${escapedTitleHtml}</title>
-    %sveltekit.head%
-  </head>
-  <body data-sveltekit-preload-data="hover">
-    <div style="display: contents">%sveltekit.body%</div>
-  </body>
-</html>
-`;
-    const layoutTs = `export const prerender = true;
-export const ssr = false;
-`;
-    const styleImport = useBeerCss
-      ? '  import "beercss";\n  import "material-dynamic-colors";\n'
-      : '  import "../app.css";\n';
-    const navTransition = isPwa
-      ? `  import { onNavigate } from "$app/navigation";
-
-  // ページ遷移を View Transitions で切り替える（非対応環境・動きを減らす設定では即時遷移）
-  onNavigate((navigation) => {
-    if (
-      typeof document.startViewTransition !== "function" ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-    return new Promise((resolve) => {
-      document.startViewTransition(async () => {
-        resolve();
-        await navigation.complete;
-      });
-    });
-  });
-
-`
-      : "";
-    const layoutSvelte = `<script${isTs ? ' lang="ts"' : ""}>
-${styleImport}${pwaCssImport("../", "  ")}${navTransition}  let { children } = $props();
-</script>
-
-{@render children()}
-`;
-    const pageSvelte = buildSveltePageBody(
-      `../states/appState.svelte.${ext}`,
-      `../core/tauriCompat.${ext}`,
-      `../core/viewTransition.${ext}`,
-    );
-    files.push(
-      { path: "svelte.config.js", content: svelteConfig },
-      { path: "src/app.html", content: appHtml },
-      { path: `src/routes/+layout.${ext}`, content: layoutTs },
-      { path: "src/routes/+layout.svelte", content: layoutSvelte },
-      { path: "src/routes/+page.svelte", content: pageSvelte },
-      { path: `src/states/appState.svelte.${ext}`, content: stateContent },
-    );
-  } else if (isSvelte) {
+  if (isSvelte) {
     const indexHtml = `<!doctype html>
 <html lang="ja">
   <head>

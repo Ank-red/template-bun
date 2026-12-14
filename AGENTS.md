@@ -29,7 +29,7 @@
 
 - **外部ランタイム依存ゼロの維持**: `dependencies` に外部パッケージを追加せず、Bun・Node 標準モジュールのみで実装する。
 - **必要な構成のみ生成**: 選択したプロジェクト種別・言語・フレームワークに応じて必要なスクリプトと設定ファイルだけを生成し、不要なボイラープレートを混ぜない。
-- **出力の安全性とビルド即時成立**: すべてのユーザー入力は `tools/escape.ts` でフォーマット別にエスケープし、Tauri 構成は `tools/tauriIcons.ts` による有効アイコン自動生成を含め生成直後からビルド・検証が通る状態を保つ。
+- **出力の安全性とビルド即時成立**: すべてのユーザー入力は `src/escape.ts` でフォーマット別にエスケープし、Tauri 構成は `src/tauriIcons.ts` による有効アイコン自動生成を含め生成直後からビルド・検証が通る状態を保つ。
 - **共通規約との同期**: 生成される `AGENTS.md` / `README.md` / `README/DEVELOPMENT.md` / `README/CODING_STANDARDS.md` / `package.json` / `.github/workflows/` は、常に `../ankred-handler-one/standards/` の最新方針および `@ankred/toolkit-dev` の仕様に合わせる。
 
 ## 5. 検証ゲート（完了報告前に必須実行）

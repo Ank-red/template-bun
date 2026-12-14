@@ -3,8 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { buildDefaultOptions, parseCliArgs } from "../tools/prompt.ts";
-import { writeScaffold } from "../tools/writer.ts";
+import { buildDefaultOptions, parseCliArgs } from "../src/prompt.ts";
+import { writeScaffold } from "../src/writer.ts";
 
 // 1x1 透過 PNG（標準 PNG シグネチャ 89 50 4E 47 0D 0A 1A 0A を含む）
 const PNG_1X1_BASE64 =

@@ -16,13 +16,13 @@ bun test                  # 全スタック組み合わせ生成・エスケー�
 | :------------------------------ | :------------------------------------------------------------------------------------- |
 | `cli.ts`                        | 対話型ウィザードおよび非対話フラグ実行の CLI エントリーポイント                        |
 | `index.ts`                      | ライブラリ利用向けの一括再エクスポート窓口                                             |
-| `tools/types.ts`                | オプション型（`ScaffoldOptions`）・バージョン定数・命名検証（Windows/Rust 予約語防御） |
-| `tools/escape.ts`               | フォーマット別文字列エスケープ（TOML / YAML / HTML / JS / Rust）                       |
-| `tools/tauriIcons.ts`           | Tauri v2 既定アイコン 6 種（PNG / ICO / ICNS）の純粋バイナリ生成                       |
-| `tools/prompt.ts`               | CLI 引数パーサーおよび日本語対話ウィザード                                             |
-| `tools/generator.ts`            | `GeneratedFile[]` を組み立てる純粋オーケストレータ                                     |
-| `tools/writer.ts`               | 境界検証付きファイル書き出し・`git init -b prime`・`bun install`                       |
-| `tools/templates/*.ts`          | ドキュメント・Web/Tauri フロントエンド・Tauri バックエンド・Bun Lib・Rust Crate 生成   |
+| `src/types.ts`                  | オプション型（`ScaffoldOptions`）・バージョン定数・命名検証（Windows/Rust 予約語防御） |
+| `src/escape.ts`                 | フォーマット別文字列エスケープ（TOML / YAML / HTML / JS / Rust）                       |
+| `src/tauriIcons.ts`             | Tauri v2 既定アイコン 6 種（PNG / ICO / ICNS）の純粋バイナリ生成                       |
+| `src/prompt.ts`                 | CLI 引数パーサーおよび日本語対話ウィザード                                             |
+| `src/generator.ts`              | `GeneratedFile[]` を組み立てる純粋オーケストレータ                                     |
+| `src/writer.ts`                 | 境界検証付きファイル書き出し・`git init -b prime`・`bun install`                       |
+| `src/templates/*.ts`            | ドキュメント・Web/Tauri フロントエンド・Tauri バックエンド・Bun Lib・Rust Crate 生成   |
 | `tests/*.test.ts`               | 全マトリクス生成・エスケープ・Tauri アイコンヘッダ・実書き出しテスト                   |
 | `.github/workflows/ci.yml`      | PR / `prime` 向け最小権限検証ワークフロー                                              |
 | `.github/workflows/release.yml` | `prime` マージ時自動プレリリース統合ワークフロー                                       |

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { buildDefaultOptions, parseCliArgs } from "../tools/prompt.ts";
+import { buildDefaultOptions, parseCliArgs } from "../src/prompt.ts";
 import {
   normalizeProjectName,
   toAppTitle,
   toRustCrateIdent,
-} from "../tools/types.ts";
+} from "../src/types.ts";
 
 describe("types helpers", () => {
   test("プロジェクト名をケバブケースへ正規化し Windows 予約デバイス名を拒否する", () => {
@@ -48,7 +48,7 @@ describe("parseCliArgs & buildDefaultOptions", () => {
       "--type",
       "tauri",
       "--framework",
-      "sveltekit",
+      "vanilla",
       "--ui",
       "none",
       "--no-updater",
@@ -60,15 +60,16 @@ describe("parseCliArgs & buildDefaultOptions", () => {
     expect(parsed.targetDir).toBe("my-desktop");
     expect(parsed.yes).toBe(true);
     expect(parsed.overrides.projectType).toBe("tauri");
-    expect(parsed.overrides.framework).toBe("sveltekit");
+    expect(parsed.overrides.framework).toBe("vanilla");
     expect(parsed.overrides.ui).toBe("none");
     expect(parsed.overrides.tauriUpdater).toBe(false);
     expect(parsed.overrides.initGit).toBe(false);
     expect(parsed.overrides.installDeps).toBe(false);
   });
 
-  test("不正な --type 値はエラーを投げる", () => {
+  test("不正な --type / --framework 値（廃止済み sveltekit 含む）はエラーを投げる", () => {
     expect(() => parseCliArgs(["app", "--type", "invalid"])).toThrow();
+    expect(() => parseCliArgs(["app", "--framework", "sveltekit"])).toThrow();
   });
 
   test("buildDefaultOptions は規約通りの既定値を適用する", () => {

@@ -171,10 +171,11 @@ ${stackRefs}
 
 ### フロントエンド（\`src/\`）
 
-- \`src/core/\`: ドメイン型定義および UI 非依存の純粋なサービス処理（\`.${ext}\`）。
-- \`src/states/\`: 画面状態・イベントハンドラ（Svelte 採用時は \`.svelte.${ext}\`）。
-- \`src/components/\`: 複数画面で再利用する汎用 UI パーツ。
-- \`src/views/\`: 画面単位のコンポーネント。
+- \`src/main.${ext}\`・\`src/App.svelte\`・\`src/app.css\`・\`src/app.d.ts\`: アプリのエントリ・シェル・スタイル・グローバル型宣言。
+- \`src/views/\`: 画面層（親画面は \`View\` 接尾辞なしの \`<Screen>.svelte\`、1 画面専用サブ部品は \`<Screen><Part>.svelte\` としてフラット配置）。
+- \`src/components/\`: 2 画面以上で再利用する汎用 UI 部品（\`Bar*\`・\`Dialog*\`・\`Drawer*\`・\`Field*\` 等の役割接頭辞でフラット配置）。
+- \`src/states/\`: Svelte 5 Runes を用いる画面状態（\`<domain>State.svelte.${ext}\`）。
+- \`src/core/\`: ドメイン型定義（\`types.${ext}\`）および UI 非依存の純粋ロジック（\`.${ext}\`）。
 ${extraTauri}`;
   } else if (options.projectType === "bun-lib") {
     const ext = options.language;
@@ -182,7 +183,7 @@ ${extraTauri}`;
 
 - \`cli.${ext}\`: CLI エントリーポイント。
 - \`index.${ext}\`: ライブラリ公開窓口。
-- \`tools/\`: 機能単位のコアモジュール群。
+- \`src/\`: 機能単位のコア実装モジュール群。
 - \`tests/\`: Bun 内蔵テスト（\`bun test\`）。`;
   } else {
     dirSection = `## 1. ディレクトリ構成と責務（${safeTitle} 固有）
@@ -353,7 +354,7 @@ bun test          # ユニットテスト実行
 \`\`\``;
     dirSummary = `- \`cli.${options.language}\`: CLI エントリーポイント
 - \`index.${options.language}\`: ライブラリ公開窓口
-- \`tools/\`: コア実装モジュール
+- \`src/\`: コア実装モジュール
 - \`tests/\`: Bun 内蔵テスト`;
   } else {
     commands = `\`\`\`bash
@@ -450,9 +451,6 @@ context*.md
   }
 
   const lines = ["node_modules", "dist", "out"];
-  if (options.framework === "sveltekit") {
-    lines.push("/build", "/.svelte-kit");
-  }
   if (options.projectType === "web" || options.projectType === "tauri") {
     lines.push(".svelte-check");
   }

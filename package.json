@@ -13,12 +13,12 @@
   },
   "exports": {
     ".": "./index.ts",
-    "./types": "./tools/types.ts",
-    "./escape": "./tools/escape.ts",
-    "./tauriIcons": "./tools/tauriIcons.ts",
-    "./prompt": "./tools/prompt.ts",
-    "./generator": "./tools/generator.ts",
-    "./writer": "./tools/writer.ts"
+    "./types": "./src/types.ts",
+    "./escape": "./src/escape.ts",
+    "./tauriIcons": "./src/tauriIcons.ts",
+    "./prompt": "./src/prompt.ts",
+    "./generator": "./src/generator.ts",
+    "./writer": "./src/writer.ts"
   },
   "author": {
     "name": "ANKRED",

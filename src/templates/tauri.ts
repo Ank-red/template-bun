@@ -46,9 +46,8 @@ export const DEFAULT_TAURI_CSP =
  */
 export function generateTauriFiles(options: ScaffoldOptions): GeneratedFile[] {
   const libIdent = `${toRustCrateIdent(options.name)}_lib`;
-  const isSvelteKit = options.framework === "sveltekit";
-  const devPort = isSvelteKit ? 1420 : 5173;
-  const frontendDist = isSvelteKit ? "../build" : "../dist";
+  const devPort = 5173;
+  const frontendDist = "../dist";
   const trimmedPubkey = options.tauriUpdaterPubkey?.trim() ?? "";
   const enableUpdater = options.tauriUpdater && trimmedPubkey.length > 0;
   const isUnlicensed = options.license === "UNLICENSED";

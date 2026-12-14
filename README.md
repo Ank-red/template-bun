@@ -18,7 +18,7 @@ bunx github:Ank-red/template-bun my-project
 bun run ../template-bun/cli.ts my-project
 
 # 非対話モード（フラグ指定で即生成）
-bunx github:Ank-red/template-bun my-desktop-app --yes --type tauri --framework sveltekit --ui beercss
+bunx github:Ank-red/template-bun my-desktop-app --yes --type tauri --framework svelte-vite --ui beercss
 
 # 非公開プロプライエタリ（UNLICENSED）プロジェクトとして生成
 bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license UNLICENSED
@@ -32,7 +32,7 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 
 1. **プロジェクト種別**: `web` / `tauri` / `bun-lib` / `rust-crate`
 2. **言語**（Rust 単体以外）: `ts`（TypeScript・推奨） / `js`（JavaScript、JSDoc `checkJs` の ON/OFF 選択可）
-3. **フロントエンド構成**（`web` / `tauri` のみ）: `svelte-vite` / `sveltekit` (`adapter-static`) / `vanilla`
+3. **フロントエンド構成**（`web` / `tauri` のみ）: `svelte-vite` / `vanilla`
 4. **UI ライブラリ**（`web` / `tauri` のみ）: `beercss`（BeerCSS + Material Dynamic Colors） / `none`（軽量独自 CSS）
 5. **デプロイ・CI**（`web` のみ）: `cloudflare-pages`（`wrangler.toml` + `deploy.yml` + PR 用 `ci.yml`） / `ci-only`（`ci.yml`）
 6. **Tauri 設定**（`tauri` のみ）: `identifier` / Tauri Updater の ON/OFF（既定アイコン 6 種・非 Tauri ブラウザモック・PR 用 `ci.yml` を自動同梱）
@@ -60,22 +60,22 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 
 ## 主な CLI オプション
 
-| オプション                                      | 説明                                                                 |
-| :---------------------------------------------- | :------------------------------------------------------------------- |
-| `--type <web\|tauri\|bun-lib\|rust-crate>`      | プロジェクト種別                                                     |
-| `--lang <ts\|js>`                               | 使用言語                                                             |
-| `--framework <svelte-vite\|sveltekit\|vanilla>` | フロントエンド構成                                                   |
-| `--ui <beercss\|none>`                          | UI ライブラリ                                                        |
-| `--deploy <cloudflare-pages\|ci-only>`          | Web デプロイ構成                                                     |
-| `--identifier <ID>`                             | Tauri identifier（既定: `city.machibayashi.<name>`）                 |
-| `--updater` / `--no-updater`                    | Tauri Updater の有効 / 無効（公開鍵未設定時は自動で安全無効化）      |
-| `--check-js` / `--no-check-js`                  | JS 選択時の `checkJs` 有効 / 無効                                    |
-| `--title <TITLE>` / `--description <DESC>`      | 表示名 / 説明文（全フォーマット向けに安全エスケープ）                |
-| `--version <SEMVER>` / `--license <SPDX>`       | 初期バージョン / ライセンス（`UNLICENSED` 指定時は Private 保護 ON） |
-| `--no-common-docs`                              | `../ankred-handler-one/` 共通規約参照を含めない                      |
-| `--no-git` / `--no-install`                     | `git init` / `bun install` をスキップ                                |
-| `--force`                                       | 空でないディレクトリへの上書きを許可                                 |
-| `-y, --yes`                                     | 対話ウィザードを省略し既定値＋指定フラグで即生成                     |
+| オプション                                 | 説明                                                                 |
+| :----------------------------------------- | :------------------------------------------------------------------- |
+| `--type <web\|tauri\|bun-lib\|rust-crate>` | プロジェクト種別                                                     |
+| `--lang <ts\|js>`                          | 使用言語                                                             |
+| `--framework <svelte-vite\|vanilla>`       | フロントエンド構成                                                   |
+| `--ui <beercss\|none>`                     | UI ライブラリ                                                        |
+| `--deploy <cloudflare-pages\|ci-only>`     | Web デプロイ構成                                                     |
+| `--identifier <ID>`                        | Tauri identifier（既定: `city.machibayashi.<name>`）                 |
+| `--updater` / `--no-updater`               | Tauri Updater の有効 / 無効（公開鍵未設定時は自動で安全無効化）      |
+| `--check-js` / `--no-check-js`             | JS 選択時の `checkJs` 有効 / 無効                                    |
+| `--title <TITLE>` / `--description <DESC>` | 表示名 / 説明文（全フォーマット向けに安全エスケープ）                |
+| `--version <SEMVER>` / `--license <SPDX>`  | 初期バージョン / ライセンス（`UNLICENSED` 指定時は Private 保護 ON） |
+| `--no-common-docs`                         | `../ankred-handler-one/` 共通規約参照を含めない                      |
+| `--no-git` / `--no-install`                | `git init` / `bun install` をスキップ                                |
+| `--force`                                  | 空でないディレクトリへの上書きを許可                                 |
+| `-y, --yes`                                | 対話ウィザードを省略し既定値＋指定フラグで即生成                     |
 
 ---
 

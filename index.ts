@@ -6,20 +6,20 @@ export {
   escapeTomlString,
   escapeYamlDoubleQuoted,
   sanitizeSingleLine,
-} from "./tools/escape.ts";
-export { generateScaffoldFiles } from "./tools/generator.ts";
+} from "./src/escape.ts";
+export { generateScaffoldFiles } from "./src/generator.ts";
 export {
   buildDefaultOptions,
   parseCliArgs,
   runInteractiveWizard,
   type ParsedCliArgs,
-} from "./tools/prompt.ts";
+} from "./src/prompt.ts";
 export {
   encodeIcnsFromPng128,
   encodeIcoFromPng,
   encodeRgbaPng,
   generateDefaultTauriIcons,
-} from "./tools/tauriIcons.ts";
+} from "./src/tauriIcons.ts";
 export {
   DEFAULT_VERSIONS,
   normalizeProjectName,
@@ -32,9 +32,9 @@ export {
   type ScriptLanguage,
   type UiLibrary,
   type WebDeployTarget,
-} from "./tools/types.ts";
+} from "./src/types.ts";
 export {
   writeScaffold,
   type WriteScaffoldOptions,
   type WriteScaffoldResult,
-} from "./tools/writer.ts";
+} from "./src/writer.ts";

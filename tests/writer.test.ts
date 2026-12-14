@@ -3,9 +3,9 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { generateScaffoldFiles } from "../tools/generator.ts";
-import { buildDefaultOptions } from "../tools/prompt.ts";
-import { writeScaffold } from "../tools/writer.ts";
+import { generateScaffoldFiles } from "../src/generator.ts";
+import { buildDefaultOptions } from "../src/prompt.ts";
+import { writeScaffold } from "../src/writer.ts";
 
 describe("writeScaffold: 実ディレクトリ書き出し＆生成物検証", () => {
   test("bun-lib (TS) を一時ディレクトリへ書き出し bun test が通過し、非空ディレクトリ上書きを拒否する", async () => {
