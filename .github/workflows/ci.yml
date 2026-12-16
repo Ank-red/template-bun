@@ -1,4 +1,4 @@
-name: CI
+name: CI & リリース
 
 on:
   push:
@@ -10,9 +10,23 @@ on:
     branches:
       - prime
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Pre-release 判定 (auto: タグから自動判定 / true: 強制 Pre-release / false: 安定版)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - "auto"
+          - "true"
+          - "false"
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -21,6 +35,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -35,3 +51,31 @@ jobs:
 
       - name: Run unit tests
         run: bun test
+
+  release:
+    name: Release
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Tag & GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease || 'auto' }}
+        run: bunx @ankred/toolkit-dev ci-release --prerelease "$INPUT_PRERELEASE"

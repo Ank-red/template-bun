@@ -5,13 +5,13 @@
     "": {
       "name": "@ankred/template-bun",
       "devDependencies": {
-        "@ankred/toolkit-dev": "^1.1.0",
+        "@ankred/toolkit-dev": "^1.2.0",
         "@types/bun": "^1.4.5",
       },
     },
   },
   "packages": {
-    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@1.1.0", "", { "bin": { "ank-dev": "cli.ts", "ank-context": "src/context.ts", "ank-release": "src/release.ts", "toolkit-dev": "cli.ts", "ank-changelog": "src/changelog.ts", "ank-ci-release": "src/ciRelease.ts", "ank-release-notes": "src/releaseNotes.ts" } }, "sha512-h2cR/zdbb08Lt+h5i7hrySOCB7Nco35uq1QK08CBaqxjBbJsOgqGf/7kK/F2n4Ytmwq3QjpSv7IjXn+kxhMKCQ=="],
+    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@1.2.0", "", { "bin": { "ank-dev": "cli.ts", "ank-context": "src/context.ts", "ank-release": "src/release.ts", "toolkit-dev": "cli.ts", "ank-changelog": "src/changelog.ts", "ank-ci-release": "src/ciRelease.ts", "ank-release-notes": "src/releaseNotes.ts" } }, "sha512-0WAVrD4s8H6xjFw0Ab+kil9gUYSJ900R5ki17VxQ/i1wTXlxcOsW4SbbMvFDAobBt2pny76/F2L3wBCj8fZm4A=="],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
