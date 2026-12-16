@@ -5,13 +5,13 @@
     "": {
       "name": "@ankred/template-bun",
       "devDependencies": {
-        "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#prime",
+        "@ankred/toolkit-dev": "^1.1.0",
         "@types/bun": "^1.4.5",
       },
     },
   },
   "packages": {
-    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@github:Ank-red/toolkit-dev#a312e79", { "bin": { "toolkit-dev": "./cli.ts", "ank-dev": "./cli.ts", "ank-release": "./src/release.ts", "ank-context": "./src/context.ts", "ank-release-notes": "./src/releaseNotes.ts", "ank-changelog": "./src/changelog.ts", "ank-update": "./src/update.ts" } }, "Ank-red-toolkit-dev-a312e79", "sha512-k6nE3gfVG+om97Wtn3EOt2ZQWSc4OT+jb+Gz7zaetLjpe45+KBV+i2ErU/J1aGM/Sx5NbzyW4eOXQIJHP11eUw=="],
+    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@1.1.0", "", { "bin": { "ank-dev": "cli.ts", "ank-context": "src/context.ts", "ank-release": "src/release.ts", "toolkit-dev": "cli.ts", "ank-changelog": "src/changelog.ts", "ank-ci-release": "src/ciRelease.ts", "ank-release-notes": "src/releaseNotes.ts" } }, "sha512-h2cR/zdbb08Lt+h5i7hrySOCB7Nco35uq1QK08CBaqxjBbJsOgqGf/7kK/F2n4Ytmwq3QjpSv7IjXn+kxhMKCQ=="],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
