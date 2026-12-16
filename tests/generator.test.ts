@@ -864,10 +864,12 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     // template-bun 自身の検証
     const selfPkg = (await Bun.file(
       new URL("../package.json", import.meta.url),
-    ).json()) as { devDependencies: Record<string, string> };
-    expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toBe(
-      "github:Ank-red/toolkit-dev#prime",
-    );
+    ).json()) as {
+      devDependencies: Record<string, string>;
+      scripts: Record<string, string>;
+    };
+    expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toMatch(/^\^1\./);
+    expect(selfPkg.scripts.release).toBe("ank-release");
 
     const selfGitignore = await Bun.file(
       new URL("../.gitignore", import.meta.url),
@@ -879,14 +881,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       await Bun.file(
         new URL("../.github/workflows/ci.yml", import.meta.url),
       ).text(),
-    ) as { permissions?: { contents?: string } };
-    expect(selfCi.permissions?.contents).toBe("read");
-
-    const selfRelease = Bun.YAML.parse(
-      await Bun.file(
-        new URL("../.github/workflows/release.yml", import.meta.url),
-      ).text(),
     ) as {
+      permissions?: { contents?: string };
       on: {
         push: { branches: string[] };
         workflow_dispatch: {
@@ -894,13 +890,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         };
       };
     };
-    expect(selfRelease.on.push.branches).toEqual(["prime"]);
-    expect(selfRelease.on.workflow_dispatch.inputs.prerelease.type).toBe(
-      "choice",
-    );
-    expect(selfRelease.on.workflow_dispatch.inputs.prerelease.default).toBe(
-      "auto",
-    );
+    expect(selfCi.permissions?.contents).toBe("read");
+    expect(selfCi.on.push.branches).toEqual(["prime"]);
+    expect(selfCi.on.workflow_dispatch.inputs.prerelease.type).toBe("choice");
+    expect(selfCi.on.workflow_dispatch.inputs.prerelease.default).toBe("auto");
 
     for (const relPath of [
       "../AGENTS.md",
