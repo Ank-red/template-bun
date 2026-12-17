@@ -43,7 +43,7 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 - `AGENTS.md`（エージェント共通の作業規約・検証ゲート・5 種のコミット規約）
 - `README.md`（末尾にスローガン `"Creative be FREE"`）・`README/DEVELOPMENT.md`・`README/CODING_STANDARDS.md`
 - `@ankred/toolkit-dev` は `github:Ank-red/toolkit-dev#prime` を参照します。AI コンテキストの出力は `ankred-handler-one` から一元的に行うため、個別の `context` スクリプトや `toolkitDev.context` 設定は生成しません。
-- 書き出し後に `bun fmt` で整形するため、生成直後のプロジェクトはそのまま `bun run check:ci` を通過します。
+- 書き出し後に `bun fmt` で整形するため、生成直後のプロジェクトはそのまま `bun run check` を通過します。
 - Svelte + Vite 構成では、ルート直下の `index.html` から `document.body` 直下へアプリをマウントします（ラッパー要素なし）。
 
 ### Web アプリ（`web`）

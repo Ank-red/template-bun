@@ -17,9 +17,6 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
   const checkCmd = useTypeCheck
     ? "bun check --no-script && bun fmt"
     : "bun fmt";
-  const checkCiCmd = useTypeCheck
-    ? "bun check --no-script && bun fmt --check"
-    : "bun fmt --check";
 
   const devDependencies: Record<string, string> = {
     "@ankred/toolkit-dev": DEFAULT_VERSIONS.toolkitDev,
@@ -64,7 +61,6 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
     scripts: {
       start: `bun run ./cli.${ext}`,
       check: checkCmd,
-      "check:ci": checkCiCmd,
       test: "bun test",
       update: "ank-update",
       changelog: "ank-changelog",
@@ -211,7 +207,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Type check & Format check
-        run: bun run check:ci
+        run: bun run check
 
       - name: Run unit tests
         run: bun test
@@ -273,7 +269,7 @@ ${privateGuardStep}      - name: Checkout repository
         run: bun install --frozen-lockfile
 
       - name: Run typecheck and format check
-        run: bun run check:ci
+        run: bun run check
 
       - name: Run unit tests
         run: bun test

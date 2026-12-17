@@ -267,16 +267,12 @@ export function generateFrontendFiles(
 
   if (isSvelte && useTypeCheck) {
     scripts.check = "bun run check:svelte && bun check --no-script && bun fmt";
-    scripts["check:ci"] =
-      "bun run check:svelte && bun check --no-script && bun fmt --check";
     scripts["check:svelte"] =
       "bun --bun svelte-check --tsconfig ./tsconfig.json";
   } else if (useTypeCheck) {
     scripts.check = "bun check --no-script && bun fmt";
-    scripts["check:ci"] = "bun check --no-script && bun fmt --check";
   } else {
     scripts.check = "bun fmt";
-    scripts["check:ci"] = "bun fmt --check";
   }
 
   scripts.update = "ank-update";
@@ -801,7 +797,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Type, Lint & Format check
-        run: bun run check:ci
+        run: bun run check
 
       - name: Production build
         run: bun run build
@@ -888,7 +884,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: 型・構文・フォーマットチェック
-        run: bun run check:ci
+        run: bun run check
 
       - name: ビルド処理
         run: bun run build

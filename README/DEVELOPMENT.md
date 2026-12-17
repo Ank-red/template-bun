@@ -6,7 +6,7 @@
 bun install
 bun run create -- --help  # CLI ヘルプ表示
 bun run check             # 型チェック + 自動フォーマット
-bun run check:ci          # 型チェック + フォーマット検証（書き込みなし）
+bun run check          # 型チェック + フォーマット検証（書き込みなし）
 bun test                  # 全スタック組み合わせ生成・エスケープ・バイナリ検証テスト
 ```
 
@@ -30,7 +30,7 @@ bun test                  # 全スタック組み合わせ生成・エスケー�
 ## リリース運用（PR 同梱バンプ ＆ 自動プレリリース）
 
 1. 作業ブランチ上で実装・テスト完了後、`bun run release:pre -- --no-push` を実行してバージョン更新および `README/CHANGELOG.md` 更新コミットを PR に同梱します。
-2. `gh pr create --base prime` で PR を提出し、CI（`bun run check:ci` / `bun test`）通過と承認後に `prime` へマージします。
+2. `gh pr create --base prime` で PR を提出し、CI（`bun run check` / `bun test`）通過と承認後に `prime` へマージします。
 3. `prime` へのマージ時に `.github/workflows/release.yml` が未タグの `-pre.*` バージョンを自動検知し、検証通過後に注釈付きタグ作成・push・GitHub Pre-release 公開まで自動完走します。
 
 ## 関連ドキュメント

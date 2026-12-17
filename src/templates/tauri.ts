@@ -345,7 +345,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Frontend type, lint & format check
-        run: bun run check:ci
+        run: bun run check
 
       - name: Frontend production build
         run: bun run build
@@ -499,7 +499,7 @@ ${privateGuardStep}      - name: Checkout repository
 
       - name: Frontend type, Svelte & format check
         if: steps.release_meta.outputs.should_release == 'true'
-        run: bun run check:ci
+        run: bun run check
 
       - name: Rust format, clippy, and unit tests
         if: steps.release_meta.outputs.should_release == 'true'

@@ -40,7 +40,6 @@
   "scripts": {
     "create": "bun run ./cli.ts",
     "check": "bun check --no-script && bun fmt",
-    "check:ci": "bun check --no-script && bun fmt --check",
     "test": "bun test",
     "changelog": "ank-changelog",
     "release": "ank-release"

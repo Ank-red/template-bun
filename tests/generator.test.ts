@@ -158,7 +158,6 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     );
     expect(pkg.scripts["check:svelte"]).not.toContain("--tsgo");
     expect(pkg.scripts.check).toContain("bun fmt");
-    expect(pkg.scripts["check:ci"]).toContain("bun fmt --check");
     expect(pkg.scripts.update).toBe("ank-update");
     expect(pkg.scripts.tauri).toBeUndefined();
     expect(pkg.dependencies.beercss).toBeDefined();
@@ -333,7 +332,6 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       scripts: Record<string, string>;
     };
     expect(pkg.scripts.check).toBe("bun fmt");
-    expect(pkg.scripts["check:ci"]).toBe("bun fmt --check");
   });
 
   test("web + svelte-vite + js (checkJs 有効) で @tsconfig/svelte と src/app.d.ts が生成される", () => {
