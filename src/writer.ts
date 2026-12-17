@@ -18,7 +18,7 @@ export interface WriteScaffoldOptions {
   /**
    * 書き出し後に `bun fmt` で整形するか
    *
-   * 生成直後のプロジェクトが自身の `check`（`bun fmt --check`）をそのまま通過するよう、CLI では常に有効にする。
+   * 生成直後のプロジェクトが `bun fmt` 済みの整形状態で出力されるよう、CLI では常に有効にする。
    */
   formatFiles?: boolean;
 }

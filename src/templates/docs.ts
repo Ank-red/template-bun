@@ -38,20 +38,20 @@ function buildVerificationGates(options: ScaffoldOptions): string[] {
   switch (options.projectType) {
     case "web":
       return [
-        "- 型・構文・フォーマットチェック: `bun run check`（CI 同等検証: `bun run check`）",
+        "- 型・構文・フォーマットチェック: `bun run check`",
         "- ユニットテスト（テストがある場合）: `bun test`",
         "- 本番ビルド確認: `bun run build`",
         "- UI 実測検証（UI 変更時）: `chrome-devtools` MCP で実描画・レイアウト崩れ（PC 1280px / モバイル 390px）・コンソールエラーゼロを確認",
       ];
     case "tauri":
       return [
-        "- フロントエンド: `bun run check`（CI 同等検証: `bun run check`）・`bun test`（テストがある場合）・`bun run build`",
+        "- フロントエンド: `bun run check`・`bun test`（テストがある場合）・`bun run build`",
         "- バックエンド（`src-tauri/`）: `cargo fmt --check` / `cargo clippy -- -D warnings` / `cargo test`",
         "- UI 実測検証（UI 変更時）: 非 Tauri ブラウザモック環境で `chrome-devtools` MCP による実描画・レイアウト崩れ・コンソールエラーゼロを確認",
       ];
     case "bun-lib":
       return [
-        "- 型・フォーマットチェック: `bun run check`（CI 同等検証: `bun run check`）",
+        "- 型・フォーマットチェック: `bun run check`",
         "- ユニットテスト: `bun test`",
       ];
     case "rust-crate":
@@ -318,7 +318,6 @@ function buildDevelopmentMd(options: ScaffoldOptions): string {
 bun install
 bun run dev       # 開発サーバー起動 (bun --bun vite)
 bun run check     # 型・構文・フォーマットチェック（自動整形含む）
-bun run check  # CI 用チェック（書き込みなし）
 bun run build     # 本番ビルド
 bun run preview   # ビルド成果物のローカル確認
 \`\`\``;
@@ -332,7 +331,6 @@ bun install
 bun tauri dev     # デスクトップアプリ開発起動
 bun run dev       # フロントエンド単体（ブラウザモック検証用）
 bun run check     # フロントエンド型・フォーマットチェック（自動整形含む）
-bun run check  # CI 用チェック（書き込みなし）
 bun run build     # フロントエンド本番ビルド
 bun tauri build   # デスクトップアプリリリースビルド
 
@@ -349,7 +347,6 @@ cargo test
     commands = `\`\`\`bash
 bun install
 bun run check     # 型・フォーマットチェック（自動整形含む）
-bun run check  # CI 用チェック（書き込みなし）
 bun test          # ユニットテスト実行
 \`\`\``;
     dirSummary = `- \`cli.${options.language}\`: CLI エントリーポイント
