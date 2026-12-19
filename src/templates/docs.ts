@@ -1,3 +1,6 @@
+/**
+ * README / AGENTS.md / LICENSE / 開発規約ドキュメント群のテンプレート生成
+ */
 import { escapeHtml, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 import { downloadSiteHost, hasDownloadSite } from "./downloadSite.ts";

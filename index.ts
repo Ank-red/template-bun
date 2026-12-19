@@ -1,3 +1,6 @@
+/**
+ * `@ankred/template-bun` スキャフォールド生成エンジンの公開エントリポイント
+ */
 export {
   escapeHtml,
   escapeHtmlAttr,

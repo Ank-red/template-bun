@@ -1,3 +1,6 @@
+/**
+ * `ank-create` 対話プロンプト・CLI 引数パース・入力バリデーション
+ */
 import path from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";

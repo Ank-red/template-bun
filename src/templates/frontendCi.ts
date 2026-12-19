@@ -1,3 +1,6 @@
+/**
+ * フロントエンド／デスクトップアプリ向け GitHub Actions CI ワークフロー生成
+ */
 import { escapeTomlString } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 

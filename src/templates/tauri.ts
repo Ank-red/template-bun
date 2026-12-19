@@ -1,3 +1,6 @@
+/**
+ * Tauri v2 デスクトップアプリ（Rust 側・設定・能力定義）テンプレート生成
+ */
 import {
   escapeRustString,
   escapeTomlString,

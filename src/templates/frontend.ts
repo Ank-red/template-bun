@@ -1,3 +1,6 @@
+/**
+ * SvelteKit / Vite + BeerCSS フロントエンドプロジェクトのテンプレート生成
+ */
 import { escapeHtml, escapeJsString, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 import { DEFAULT_VERSIONS } from "../types.ts";

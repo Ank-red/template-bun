@@ -1,3 +1,6 @@
+/**
+ * デスクトップアプリ配布用静的ダウンロードページのテンプレート生成
+ */
 import { escapeHtml, escapeHtmlAttr, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
