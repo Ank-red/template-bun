@@ -1,3 +1,6 @@
+/**
+ * Rust クレート（`Cargo.toml` / `lib.rs` / テスト構成）テンプレート生成
+ */
 import {
   escapeRustString,
   escapeTomlString,

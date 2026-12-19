@@ -1,3 +1,6 @@
+/**
+ * 選択されたプロジェクト種別に応じて生成ファイル一式を統合するジェネレータ
+ */
 import { generateBunLibFiles } from "./templates/bunLib.ts";
 import { generateDocFiles } from "./templates/docs.ts";
 import { generateFrontendFiles } from "./templates/frontend.ts";

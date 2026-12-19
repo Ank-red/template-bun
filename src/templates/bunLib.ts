@@ -1,3 +1,6 @@
+/**
+ * Bun ライブラリ／CLI パッケージ向けテンプレート生成
+ */
 import { escapeJsString } from "../escape.ts";
 import {
   DEFAULT_VERSIONS,

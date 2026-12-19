@@ -1,3 +1,6 @@
+/**
+ * パストラバーサル防止・既存上書き保護付きの安全なファイル書き出しユーティリティ
+ */
 import { lstatSync, readdirSync, realpathSync, type Stats } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";

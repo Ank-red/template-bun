@@ -1,3 +1,6 @@
+/**
+ * PWA マニフェスト・Service Worker・アイコン生成テンプレート
+ */
 import { escapeHtml, sanitizeSingleLine } from "../escape.ts";
 import { generateDefaultPwaImages, PWA_IMAGE_SIZES } from "../tauriIcons.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
