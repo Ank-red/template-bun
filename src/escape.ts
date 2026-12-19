@@ -8,6 +8,19 @@
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/g;
 
 /**
+ * 文字列に ASCII 制御文字（U+0000–U+001F / U+007F）が含まれているかを判定する
+ */
+export function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * TOML 基本文字列 (`"..."`) 内部向けにエスケープする（外側の引用符は含まない）
  */
 export function escapeTomlString(value: string): string {

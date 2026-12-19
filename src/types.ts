@@ -85,10 +85,34 @@ export const DEFAULT_VERSIONS = {
   tauriPluginUpdater: "^2.14.1",
 } as const;
 
-const WINDOWS_RESERVED_DEVICE_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+/** Windows デバイス予約名（プロジェクト名・Tauri identifier セグメントで使用不可） */
+export const WINDOWS_RESERVED_NAMES: ReadonlySet<string> = new Set([
+  "con",
+  "prn",
+  "aux",
+  "nul",
+  "com1",
+  "com2",
+  "com3",
+  "com4",
+  "com5",
+  "com6",
+  "com7",
+  "com8",
+  "com9",
+  "lpt1",
+  "lpt2",
+  "lpt3",
+  "lpt4",
+  "lpt5",
+  "lpt6",
+  "lpt7",
+  "lpt8",
+  "lpt9",
+]);
 
 /** Rust 2024 厳格キーワードおよび予約語（クレート識別子としてそのまま使用不可） */
-const RUST_RESERVED_KEYWORDS: ReadonlySet<string> = new Set([
+export const RUST_RESERVED_KEYWORDS: ReadonlySet<string> = new Set([
   "as",
   "async",
   "await",
@@ -160,7 +184,7 @@ export function normalizeProjectName(raw: string): string {
       `有効なプロジェクト名を指定してください（英小文字・数字・ハイフン）: "${raw}"`,
     );
   }
-  if (WINDOWS_RESERVED_DEVICE_RE.test(normalized)) {
+  if (WINDOWS_RESERVED_NAMES.has(normalized)) {
     throw new Error(
       `Windows 予約デバイス名はプロジェクト名に使用できません: "${normalized}"`,
     );
