@@ -1,9 +1,4 @@
-import {
-  escapeHtml,
-  escapeHtmlAttr,
-  escapeYamlDoubleQuoted,
-  sanitizeSingleLine,
-} from "../escape.ts";
+import { escapeHtml, escapeHtmlAttr, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
 /** 公式ダウンロードサイトを配置する ANKRED のドメイン */
@@ -151,69 +146,10 @@ footer {
 }
 `;
 
-function buildDeploySiteYml(options: ScaffoldOptions): string {
-  return `name: ${escapeYamlDoubleQuoted("公式ダウンロードサイトのデプロイ")}
-
-# 出荷配備（Release-Gated Deploy）
-# 安定版タグ vX.Y.Z のリリースワークフローが成功したときのみ GitHub Pages（${downloadSiteHost(options)}）へ反映する。
-# リリースは GITHUB_TOKEN で公開されるため release イベントでは起動せず、workflow_run で連動させる。
-on:
-  workflow_run:
-    workflows:
-      - ${escapeYamlDoubleQuoted(releaseWorkflowName(options))}
-    types:
-      - completed
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages-${options.name}
-  cancel-in-progress: false
-
-jobs:
-  build:
-    name: Build Download Site
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      startsWith(github.event.workflow_run.head_branch, 'v') &&
-      !contains(github.event.workflow_run.head_branch, '-'))
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy:
-    name: Deploy to GitHub Pages
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-`;
-}
-
 /**
- * Public な Tauri アプリ向けの公式ダウンロードサイト（`site/`）と GitHub Pages 配備ワークフローを生成する
+ * Public な Tauri アプリ向けの公式ダウンロードサイト（`site/`）を生成する
+ *
+ * 配備は単一の `.github/workflows/ci.yml` 内 `deploy-site` ジョブが担当する。
  *
  * @param faviconSvg サイトで使用するアイコン（アプリのファビコンと共通）
  */
@@ -227,9 +163,5 @@ export function generateDownloadSiteFiles(
     { path: "site/style.css", content: SITE_CSS },
     { path: "site/favicon.svg", content: faviconSvg },
     { path: "site/CNAME", content: `${downloadSiteHost(options)}\n` },
-    {
-      path: ".github/workflows/deploy-site.yml",
-      content: buildDeploySiteYml(options),
-    },
   ];
 }

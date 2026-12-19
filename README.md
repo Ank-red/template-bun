@@ -34,26 +34,26 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 2. **言語**（Rust 単体以外）: `ts`（TypeScript・推奨） / `js`（JavaScript、JSDoc `checkJs` の ON/OFF 選択可）
 3. **フロントエンド構成**（`web` / `tauri` のみ）: `svelte-vite` / `vanilla`
 4. **UI ライブラリ**（`web` / `tauri` のみ）: `beercss`（BeerCSS + Material Dynamic Colors） / `none`（軽量独自 CSS）
-5. **デプロイ・CI**（`web` のみ）: `cloudflare-pages`（`wrangler.toml` + `deploy.yml` + PR 用 `ci.yml`） / `ci-only`（`ci.yml`）
-6. **Tauri 設定**（`tauri` のみ）: `identifier` / Tauri Updater の ON/OFF（既定アイコン 6 種・非 Tauri ブラウザモック・PR 用 `ci.yml` を自動同梱）
+5. **デプロイ・CI**（`web` のみ）: `cloudflare-pages`（`wrangler.toml` + 単一 `ci.yml` 内 `deploy` ジョブ） / `ci-only`（単一 `ci.yml`）
+6. **Tauri 設定**（`tauri` のみ）: `identifier` / Tauri Updater の ON/OFF（既定アイコン 6 種・非 Tauri ブラウザモック・単一 `ci.yml` を自動同梱）
 7. **メタ情報・初期処理**: 表示名、説明文、初期バージョン（既定 `1.0.0-pre.1`）、ライセンス（`GPL-3.0-only` / `UNLICENSED` 等）、`../ankred-handler-one/` 共通規約参照、`git init -b prime`、`bun install`
 
 ### すべての種別に共通して生成されるもの
 
 - `AGENTS.md`（エージェント共通の作業規約・検証ゲート・5 種のコミット規約）
 - `README.md`（末尾にスローガン `"Creative be FREE"`）・`README/DEVELOPMENT.md`・`README/CODING_STANDARDS.md`
-- `@ankred/toolkit-dev` は `github:Ank-red/toolkit-dev#prime` を参照します。AI コンテキストの出力は `ankred-handler-one` から一元的に行うため、個別の `context` スクリプトや `toolkitDev.context` 設定は生成しません。
+- `@ankred/toolkit-dev` は SemVer 範囲（`^1.2.0`）を参照します。AI コンテキストの出力は `ankred-handler-one` から一元的に行うため、個別の `context` スクリプトや `toolkitDev.context` 設定は生成しません。
 - 書き出し後に `bun fmt` で整形するため、生成直後のプロジェクトはそのまま `bun run check` を通過します。
 - Svelte + Vite 構成では、ルート直下の `index.html` から `document.body` 直下へアプリをマウントします（ラッパー要素なし）。
 
 ### Web アプリ（`web`）
 
 - **Web / PWA 標準 4 点セット**: `viewport-fit=cover` とセーフエリア余白、`display_override` によるウィンドウ コントロール オーバーレイ、View Transitions（非対応環境・動きを減らす設定では即時切替）、`description` と wide / narrow スクリーンショット付きの Web App Manifest（アイコン・スクリーンショットは差し替え前提の仮画像）
-- **出荷配備**（`cloudflare-pages`）: `prime` への push でプレビュー、安定版タグ `vX.Y.Z` で本番へ配備する `deploy.yml`（手動実行で配備先を選択可、本番は安定版タグ選択時のみ）と、セキュリティヘッダー用の `_headers`
+- **出荷配備**（`cloudflare-pages`）: 単一の `.github/workflows/ci.yml` でプレリリース時はプレビュー、安定版時のみ本番へ配備する `deploy` ジョブ（手動実行で `deploy_target` を選択可）と、セキュリティヘッダー用の `_headers`
 
 ### デスクトップアプリ（`tauri`）
 
-- **公式ダウンロードサイト**（`UNLICENSED` 以外）: `site/` の静的ページと `CNAME`（`<repo>.ank.red`）、安定版リリース成功時に GitHub Pages へ配備する `deploy-site.yml`
+- **公式ダウンロードサイト**（`UNLICENSED` 以外）: `site/` の静的ページと `CNAME`（`<repo>.ank.red`）、安定版公開時または手動指定時に単一の `.github/workflows/ci.yml` 内 `deploy-site` ジョブが GitHub Pages へ配備
 - **Linux の名称分離**: 実行ファイル名・アイコン名は英字のプロジェクト名、メニュー表示名は `src-tauri/linux/<repo>.desktop` の `Name` に記載
 
 ---

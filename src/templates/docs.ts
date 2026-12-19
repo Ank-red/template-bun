@@ -342,7 +342,7 @@ cargo test
     dirSummary = `- \`src/\`: フロントエンド UI および \`src/core/tauriCompat.${options.language}\`（非 Tauri モックフォールバック）
 - \`src-tauri/\`: Tauri v2 Rust バックエンド（\`commands/\`, \`services/\`, \`models/\`, \`icons/\`）
 - \`README.md\`: エンドユーザー向けガイド（ビルド時に \`__APP_README_HTML__\` として内蔵）
-- \`.github/workflows/ci.yml\`, \`release.yml\`: PR 検証 CI ＆ 自動プレリリース統合ワークフロー`;
+- \`.github/workflows/ci.yml\`: 検証・リリース・配布を一元化する単一ワークフロー`;
   } else if (options.projectType === "bun-lib") {
     commands = `\`\`\`bash
 bun install
@@ -352,7 +352,8 @@ bun test          # ユニットテスト実行
     dirSummary = `- \`cli.${options.language}\`: CLI エントリーポイント
 - \`index.${options.language}\`: ライブラリ公開窓口
 - \`src/\`: コア実装モジュール
-- \`tests/\`: Bun 内蔵テスト`;
+- \`tests/\`: Bun 内蔵テスト
+- \`.github/workflows/ci.yml\`: 検証・リリース・公開を一元化する単一ワークフロー`;
   } else {
     commands = `\`\`\`bash
 cargo fmt --check
@@ -361,10 +362,10 @@ cargo test
 \`\`\``;
     dirSummary = `- \`src/lib.rs\`: クレート公開 API およびエラー型
 - \`toolkit-dev.config.json\`: リリース履歴設定
-- \`.github/workflows/ci.yml\`, \`release.yml\`: PR 検証 CI ＆ 自動プレリリース統合ワークフロー`;
+- \`.github/workflows/ci.yml\`: 検証・リリース・公開を一元化する単一ワークフロー`;
   }
 
-  const releaseGuide = `プレリリース・安定版を問わず、バージョンバンプ・リリース処理はすべて司令（人間）が実施します。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約しています。`;
+  const releaseGuide = `日常の開発・修正は \`develop\` ブランチへ統合し、完了後に \`develop\` → \`prime\` の PR を発行します。プレリリース・安定版を問わず、バージョン更新（\`bun run release <patch|minor|major|pre>\`）とリリース処理はすべて司令（人間）が実施します。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約しています。`;
 
   const extraSections: string[] = [];
   if (isPwaProject(options)) {
@@ -382,13 +383,13 @@ cargo test
   ) {
     extraSections.push(`## 配備（Cloudflare Pages）
 
-\`.github/workflows/deploy.yml\` が次のとおり配備します（本番へは安定版のみ反映）。
+単一の \`.github/workflows/ci.yml\` 内の \`deploy\` ジョブが次のとおり配備します（本番へは安定版のみ反映）。
 
-| 契機                                   | 配備先                         |
-| :------------------------------------- | :----------------------------- |
-| \`prime\` への push（PR マージ）           | プレビュー（\`--branch=preview\`） |
-| 安定版タグ \`vX.Y.Z\` の push             | 本番（\`--branch=prime\`）         |
-| 手動実行（\`workflow_dispatch\`）         | 選択した配備先（本番は安定版タグ選択時のみ） |
+| 契機                                   | 配備先                               |
+| :------------------------------------- | :----------------------------------- |
+| プレリリース版の \`prime\` push / タグ   | プレビュー（\`--branch=preview\`）     |
+| 安定版の \`prime\` push / タグ           | 本番（\`--branch=prime\`）             |
+| 手動実行（\`workflow_dispatch\`）        | \`deploy_target\` で指定した配備先     |
 
 初回のみ手動で設定してください。
 
@@ -399,7 +400,7 @@ cargo test
   if (hasDownloadSite(options)) {
     extraSections.push(`## 公式ダウンロードサイト（GitHub Pages）
 
-\`site/\` の静的ページを \`https://${downloadSiteHost(options)}/\` で公開します。安定版タグ \`vX.Y.Z\` のリリースワークフローが成功したときに \`.github/workflows/deploy-site.yml\` が配備します（手動実行も可）。
+\`site/\` の静的ページを \`https://${downloadSiteHost(options)}/\` で公開します。安定版の公開時または手動実行（\`deploy_site: true\`）時に単一の \`.github/workflows/ci.yml\` 内の \`deploy-site\` ジョブが配備します。
 
 初回のみ手動で設定してください。
 

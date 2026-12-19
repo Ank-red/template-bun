@@ -124,7 +124,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).toContain("vite.config.ts");
     expect(paths).toContain("tsconfig.json");
     expect(paths).toContain("wrangler.toml");
-    expect(paths).toContain(".github/workflows/deploy.yml");
+    expect(paths).not.toContain(".github/workflows/deploy.yml");
+    expect(paths).not.toContain(".github/workflows/release.yml");
     expect(paths).toContain(".github/workflows/ci.yml");
     expect(paths).toContain("public/favicon.svg");
     expect(paths).toContain("README/DEVELOPMENT.md");
@@ -146,9 +147,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       x: "https://x.com/_ankred",
       misskey: "https://misskey.io/@Ankred",
     });
-    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe(
-      "github:Ank-red/toolkit-dev#prime",
-    );
+    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.2.0");
     expect(pkg.devDependencies["@typescript/native"]).toBeUndefined();
     expect(pkg.scripts.dev).toBe("bun --bun vite");
     expect(pkg.scripts.build).toBe("bun --bun vite build");
@@ -158,15 +157,24 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     );
     expect(pkg.scripts["check:svelte"]).not.toContain("--tsgo");
     expect(pkg.scripts.check).toContain("bun fmt");
-    expect(pkg.scripts.update).toBe("ank-update");
+    expect(pkg.scripts.update).toBeUndefined();
+    expect(pkg.scripts.release).toBe("ank-release");
+    expect(pkg.scripts["release:pre"]).toBeUndefined();
+    expect(pkg.scripts["release:patch"]).toBeUndefined();
+    expect(pkg.scripts["release:minor"]).toBeUndefined();
+    expect(pkg.scripts["release:major"]).toBeUndefined();
+    expect(pkg.scripts["release:r"]).toBeUndefined();
     expect(pkg.scripts.tauri).toBeUndefined();
     expect(pkg.dependencies.beercss).toBeDefined();
 
     const appDts = getFile(files, "src/app.d.ts");
+    expect(appDts).toContain('/// <reference types="svelte" />');
+    expect(appDts).toContain('/// <reference types="vite/client" />');
+    expect(appDts).toContain(
+      '/// <reference types="@ankred/toolkit-dev/env" />',
+    );
     expect(appDts).toContain('import type {} from "beercss";');
-    expect(appDts).toContain("__APP_CHANGELOG__");
-    expect(appDts).toContain("__APP_README_HTML__");
-    expect(appDts).toContain("__APP_README_TOC__");
+    expect(appDts).not.toContain("const __APP_CHANGELOG__:");
 
     const viteConfig = getFile(files, "vite.config.ts");
     expect(viteConfig).toContain("includeChangelog: true");
@@ -207,7 +215,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).toContain("public/favicon.svg");
     expect(paths).toContain("src/app.css");
     expect(paths).toContain(".github/workflows/ci.yml");
-    expect(paths).toContain(".github/workflows/deploy.yml");
+    expect(paths).not.toContain(".github/workflows/deploy.yml");
+    expect(paths).not.toContain(".github/workflows/release.yml");
     expect(getFile(files, "index.html")).toContain(
       '<link rel="icon" type="image/svg+xml" href="./favicon.svg" />',
     );
@@ -313,7 +322,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(jsTsConfig.compilerOptions.resolveJsonModule).toBe(true);
     expect(jsTsConfig.compilerOptions.checkJs).toBe(true);
     expect(getFile(jsCheckFiles, "src/app.d.ts")).toContain(
-      "__APP_README_HTML__",
+      '/// <reference types="@ankred/toolkit-dev/env" />',
     );
 
     const jsNoCheckFiles = generateScaffoldFiles(
@@ -363,7 +372,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     };
     expect(tsconfig.extends).toBe("@tsconfig/svelte/tsconfig.json");
     expect(tsconfig.compilerOptions.resolveJsonModule).toBe(true);
-    expect(getFile(files, "src/app.d.ts")).toContain("__APP_TITLE__");
+    expect(getFile(files, "src/app.d.ts")).toContain(
+      '/// <reference types="@ankred/toolkit-dev/env" />',
+    );
   });
 
   test("tauri: 既定（pubkey 未設定）ではローカルビルド安全構成・6種有効アイコン・ci.yml・tauriCompat を生成する", () => {
@@ -379,7 +390,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
 
     const paths = files.map((f) => f.path);
     expect(paths).toContain(".github/workflows/ci.yml");
-    expect(paths).toContain(".github/workflows/release.yml");
+    expect(paths).not.toContain(".github/workflows/release.yml");
+    expect(paths).not.toContain(".github/workflows/deploy-site.yml");
     expect(paths).toContain("src/core/tauriCompat.ts");
     expect(getFile(files, "src/core/tauriCompat.ts")).toContain(
       "__TAURI_INTERNALS__",
@@ -457,15 +469,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(iconIcns.readUInt32BE(12)).toBe(iconIcns.length - 8);
     assertValidPng(iconIcns.subarray(16), 128, 128);
 
-    // Tauri ci.yml の最小権限確認
-    const ciParsed = Bun.YAML.parse(
-      getFile(files, ".github/workflows/ci.yml"),
-    ) as { permissions?: { contents?: string } };
-    expect(ciParsed.permissions?.contents).toBe("read");
-
-    // Tauri release.yml の自動プレリリース統合確認
-    const releaseYml = getFile(files, ".github/workflows/release.yml");
-    const parsedReleaseYml = Bun.YAML.parse(releaseYml) as {
+    // Tauri ci.yml の単一ワークフロー・最小権限・draft/finalize/fix-updater-json 確認
+    const ciYml = getFile(files, ".github/workflows/ci.yml");
+    const parsedCiYml = Bun.YAML.parse(ciYml) as {
+      permissions?: { contents?: string };
       on: {
         push: { branches: string[]; tags: string[] };
         workflow_dispatch: {
@@ -474,6 +481,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
               default: string;
               type: string;
               options: string[];
+            };
+            deploy_site?: {
+              type: string;
+              default: boolean;
             };
           };
         };
@@ -486,29 +497,39 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
           outputs?: Record<string, string>;
           steps?: Array<{
             uses?: string;
+            run?: string;
             with?: Record<string, unknown>;
           }>;
         }
       >;
     };
-    expect(parsedReleaseYml.on.push.branches).toEqual(["prime"]);
-    expect(parsedReleaseYml.on.workflow_dispatch.inputs.prerelease.type).toBe(
+    expect(parsedCiYml.permissions?.contents).toBe("read");
+    expect(parsedCiYml.on.push.branches).toEqual(["prime", "develop"]);
+    expect(parsedCiYml.on.workflow_dispatch.inputs.prerelease.type).toBe(
       "choice",
     );
-    expect(
-      parsedReleaseYml.on.workflow_dispatch.inputs.prerelease.default,
-    ).toBe("auto");
-    expect(
-      parsedReleaseYml.on.workflow_dispatch.inputs.prerelease.options,
-    ).toEqual(["auto", "true", "false"]);
-    expect(Object.keys(parsedReleaseYml.jobs)).toEqual([
-      "verify",
-      "create-draft",
-      "publish-tauri",
-      "finalize-release",
+    expect(parsedCiYml.on.workflow_dispatch.inputs.prerelease.default).toBe(
+      "auto",
+    );
+    expect(parsedCiYml.on.workflow_dispatch.inputs.prerelease.options).toEqual([
+      "auto",
+      "true",
+      "false",
     ]);
-    const tauriActionStep = parsedReleaseYml.jobs["publish-tauri"]?.steps?.find(
-      (s) => s.uses?.startsWith("tauri-apps/tauri-action"),
+    expect(parsedCiYml.on.workflow_dispatch.inputs.deploy_site?.type).toBe(
+      "boolean",
+    );
+    expect(Object.keys(parsedCiYml.jobs)).toEqual([
+      "verify",
+      "prepare-release",
+      "build-tauri",
+      "finalize-release",
+      "deploy-site",
+    ]);
+    expect(ciYml).toContain("ci-release --draft");
+    expect(ciYml).toContain("ci-release --finalize --fix-updater-json");
+    const tauriActionStep = parsedCiYml.jobs["build-tauri"]?.steps?.find((s) =>
+      s.uses?.startsWith("tauri-apps/tauri-action"),
     );
     expect(tauriActionStep?.with?.includeUpdaterJson).toBe(false);
   });
@@ -540,17 +561,17 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       "dW50cnVzdGVkIGNvbW1lbnQ6IHB1YmtleQ==",
     );
 
-    const releaseParsed = Bun.YAML.parse(
-      getFile(files, ".github/workflows/release.yml"),
+    const ciParsed = Bun.YAML.parse(
+      getFile(files, ".github/workflows/ci.yml"),
     ) as {
       jobs: {
-        "publish-tauri": {
+        "build-tauri": {
           steps: Array<{ uses?: string; with?: Record<string, unknown> }>;
         };
       };
     };
-    const tauriActionStep = releaseParsed.jobs["publish-tauri"].steps.find(
-      (s) => s.uses?.startsWith("tauri-apps/tauri-action"),
+    const tauriActionStep = ciParsed.jobs["build-tauri"].steps.find((s) =>
+      s.uses?.startsWith("tauri-apps/tauri-action"),
     );
     expect(tauriActionStep?.with?.includeUpdaterJson).toBe(true);
   });
@@ -566,26 +587,38 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(tsFiles.map((f) => f.path)).toContain("tsconfig.json");
     expect(tsFiles.map((f) => f.path)).toContain("tests/hello.test.ts");
 
-    const ciParsed = Bun.YAML.parse(
-      getFile(tsFiles, ".github/workflows/ci.yml"),
-    ) as { permissions?: { contents?: string } };
-    expect(ciParsed.permissions?.contents).toBe("read");
+    const tsPkg = JSON.parse(getFile(tsFiles, "package.json")) as {
+      bin: Record<string, string>;
+      scripts: Record<string, string>;
+    };
+    expect(tsPkg.bin["demo-lib"]).toBe("cli.ts");
+    expect(tsPkg.scripts.prepublishOnly).toContain("ank-dev assert-stable");
+    expect(tsPkg.scripts.release).toBe("ank-release");
+    expect(tsPkg.scripts.update).toBeUndefined();
+    expect(tsPkg.scripts["release:pre"]).toBeUndefined();
 
-    const relParsed = Bun.YAML.parse(
-      getFile(tsFiles, ".github/workflows/release.yml"),
-    ) as {
+    expect(tsFiles.map((f) => f.path)).not.toContain(
+      ".github/workflows/release.yml",
+    );
+    const ciRaw = getFile(tsFiles, ".github/workflows/ci.yml");
+    expect(ciRaw).toContain("ankred/toolkit-dev ci-release --npm");
+    const ciParsed = Bun.YAML.parse(ciRaw) as {
+      permissions?: { contents?: string };
       on: {
         push: { branches: string[] };
         workflow_dispatch: {
           inputs: { prerelease: { type: string; default: string } };
         };
       };
+      jobs: {
+        release: { permissions?: { contents?: string; "id-token"?: string } };
+      };
     };
-    expect(relParsed.on.push.branches).toEqual(["prime"]);
-    expect(relParsed.on.workflow_dispatch.inputs.prerelease.type).toBe(
-      "choice",
-    );
-    expect(relParsed.on.workflow_dispatch.inputs.prerelease.default).toBe(
+    expect(ciParsed.permissions?.contents).toBe("read");
+    expect(ciParsed.jobs.release.permissions?.["id-token"]).toBe("write");
+    expect(ciParsed.on.push.branches).toEqual(["prime", "develop"]);
+    expect(ciParsed.on.workflow_dispatch.inputs.prerelease.type).toBe("choice");
+    expect(ciParsed.on.workflow_dispatch.inputs.prerelease.default).toBe(
       "auto",
     );
 
@@ -622,7 +655,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).toContain("Cargo.toml");
     expect(paths).toContain("src/lib.rs");
     expect(paths).toContain(".github/workflows/ci.yml");
-    expect(paths).toContain(".github/workflows/release.yml");
+    expect(paths).not.toContain(".github/workflows/release.yml");
     expect(paths).not.toContain("package.json");
 
     // Rust 2024 キーワード "gen" が安全に crate_gen として扱われる
@@ -630,31 +663,27 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       'format_greeting("crate_gen")',
     );
 
-    const ciParsed = Bun.YAML.parse(
-      getFile(files, ".github/workflows/ci.yml"),
-    ) as { permissions?: { contents?: string } };
-    expect(ciParsed.permissions?.contents).toBe("read");
-
-    const rustReleaseYml = getFile(files, ".github/workflows/release.yml");
-    expect(rustReleaseYml).toContain(
-      `bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease`,
-    );
-    expect(rustReleaseYml).toContain(
-      `bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --tag`,
-    );
-    const relParsed = Bun.YAML.parse(rustReleaseYml) as {
+    const rustCiYml = getFile(files, ".github/workflows/ci.yml");
+    expect(rustCiYml).toContain("ci-release --crates");
+    expect(rustCiYml).toContain("rust-lang/crates-io-auth-action@v1");
+    expect(rustCiYml).toContain("ci-release --publish-crates-only");
+    const ciParsed = Bun.YAML.parse(rustCiYml) as {
+      permissions?: { contents?: string };
       on: {
         push: { branches: string[] };
         workflow_dispatch: {
           inputs: { prerelease: { type: string; default: string } };
         };
       };
+      jobs: {
+        release: { permissions?: { contents?: string; "id-token"?: string } };
+      };
     };
-    expect(relParsed.on.push.branches).toEqual(["prime"]);
-    expect(relParsed.on.workflow_dispatch.inputs.prerelease.type).toBe(
-      "choice",
-    );
-    expect(relParsed.on.workflow_dispatch.inputs.prerelease.default).toBe(
+    expect(ciParsed.permissions?.contents).toBe("read");
+    expect(ciParsed.jobs.release.permissions?.["id-token"]).toBe("write");
+    expect(ciParsed.on.push.branches).toEqual(["prime", "develop"]);
+    expect(ciParsed.on.workflow_dispatch.inputs.prerelease.type).toBe("choice");
+    expect(ciParsed.on.workflow_dispatch.inputs.prerelease.default).toBe(
       "auto",
     );
   });
@@ -811,12 +840,28 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         );
       }
 
-      if (projectType !== "web") {
-        const releaseYml = getFile(files, ".github/workflows/release.yml");
-        expect(releaseYml).toContain("Verify repository is private");
-        expect(releaseYml).toContain(
-          "gh api \"/repos/${GITHUB_REPOSITORY}\" --jq '.private'",
-        );
+      expect(
+        files.some((f) => f.path === ".github/workflows/release.yml"),
+      ).toBe(false);
+      expect(files.some((f) => f.path === ".github/workflows/deploy.yml")).toBe(
+        false,
+      );
+      expect(
+        files.some((f) => f.path === ".github/workflows/deploy-site.yml"),
+      ).toBe(false);
+      const ciYml = getFile(files, ".github/workflows/ci.yml");
+      expect(ciYml).toContain("--require-private");
+      if (projectType === "bun-lib") {
+        const pkg = JSON.parse(getFile(files, "package.json")) as {
+          scripts: Record<string, string>;
+        };
+        expect(pkg.scripts.prepublishOnly).toBeUndefined();
+      }
+      if (projectType === "tauri") {
+        expect(ciYml).toContain("ci-release --draft --require-private");
+        expect(ciYml).toContain("ci-release --finalize --require-private");
+        expect(ciYml).not.toContain("--fix-updater-json");
+        expect(ciYml).not.toContain("deploy-site");
       }
     }
   });
@@ -863,11 +908,17 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const selfPkg = (await Bun.file(
       new URL("../package.json", import.meta.url),
     ).json()) as {
+      bin: Record<string, string>;
       devDependencies: Record<string, string>;
       scripts: Record<string, string>;
     };
+    expect(selfPkg.bin["ank-create"]).toBe("cli.ts");
+    expect(selfPkg.bin["create-ankred"]).toBe("cli.ts");
     expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toMatch(/^\^1\./);
     expect(selfPkg.scripts.release).toBe("ank-release");
+    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.2.0");
+    expect(DEFAULT_VERSIONS.toolkitUi).toBe("^1.0.0");
+    expect(DEFAULT_VERSIONS.toolkitVr).toBe("1.0");
 
     const selfGitignore = await Bun.file(
       new URL("../.gitignore", import.meta.url),
@@ -964,9 +1015,14 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         };
         expect(pkg.scripts.context).toBeUndefined();
         expect(pkg.toolkitDev.context).toBeUndefined();
-        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe(
-          "github:Ank-red/toolkit-dev#prime",
-        );
+        expect(pkg.scripts.update).toBeUndefined();
+        expect(pkg.scripts.release).toBe("ank-release");
+        expect(pkg.scripts["release:pre"]).toBeUndefined();
+        expect(pkg.scripts["release:patch"]).toBeUndefined();
+        expect(pkg.scripts["release:minor"]).toBeUndefined();
+        expect(pkg.scripts["release:major"]).toBeUndefined();
+        expect(pkg.scripts["release:r"]).toBeUndefined();
+        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.2.0");
       }
       expect(agentsMd).toContain(
         "`develop` 統合と完成後 `develop` → `prime` PR",
@@ -1068,56 +1124,73 @@ describe("generateScaffoldFiles: Web / PWA 標準 4 点セットと出荷配備"
     expect(getFile(files, "index.html")).not.toContain("viewport-fit=cover");
   });
 
-  test("Cloudflare Pages 配備は prime でプレビュー、安定版タグのみ本番、手動実行で配備先を選択できる", () => {
+  test("Cloudflare Pages 配備は単一 ci.yml 内で deploy_target に連動し、安定版のみ本番へ配備する", () => {
     const files = generateScaffoldFiles(
       buildDefaultOptions("demo-deploy", {
         projectType: "web",
         webDeploy: "cloudflare-pages",
       }),
     );
-    const yml = getFile(files, ".github/workflows/deploy.yml");
+    expect(files.some((f) => f.path === ".github/workflows/deploy.yml")).toBe(
+      false,
+    );
+    expect(files.some((f) => f.path === ".github/workflows/release.yml")).toBe(
+      false,
+    );
+    const yml = getFile(files, ".github/workflows/ci.yml");
     const wf = Bun.YAML.parse(yml) as {
       on: {
         push: { branches: string[]; tags: string[] };
         workflow_dispatch: {
-          inputs: { target: { type: string; options: string[] } };
+          inputs: {
+            prerelease: { type: string; options: string[] };
+            deploy_target: { type: string; options: string[] };
+          };
         };
       };
       jobs: {
+        release: { outputs?: Record<string, string> };
         deploy: { if: string; steps: Array<{ with?: { command?: string } }> };
       };
     };
     expect(wf.on.push.branches).toEqual(["prime"]);
     expect(wf.on.push.tags).toEqual(["v*"]);
-    expect(wf.on.workflow_dispatch.inputs.target.type).toBe("choice");
-    expect(wf.on.workflow_dispatch.inputs.target.options).toEqual([
+    expect(wf.on.workflow_dispatch.inputs.deploy_target.type).toBe("choice");
+    expect(wf.on.workflow_dispatch.inputs.deploy_target.options).toEqual([
+      "auto",
       "preview",
       "production",
     ]);
-    expect(wf.jobs.deploy.if).toContain("!contains(github.ref_name, '-')");
-    expect(yml).toContain(`echo "branch=prime" >> "$GITHUB_OUTPUT"`);
-    expect(yml).toContain(`echo "branch=preview" >> "$GITHUB_OUTPUT"`);
-    expect(yml).toContain("^v[0-9]+\\.[0-9]+\\.[0-9]+$");
+    expect(wf.jobs.release.outputs?.deploy_target).toBe(
+      "${{ steps.release.outputs.deploy_target }}",
+    );
+    expect(yml).toContain('ci-release --prerelease "$INPUT_PRERELEASE"');
+    expect(yml).toContain('--deploy-target "$INPUT_DEPLOY_TARGET"');
     expect(wf.jobs.deploy.steps.at(-1)?.with?.command).toBe(
-      "pages deploy dist --project-name=demo-deploy --branch=${{ steps.target.outputs.branch }}",
+      "pages deploy dist --project-name=demo-deploy --branch=${{ needs.release.outputs.deploy_target == 'production' && 'prime' || 'preview' }}",
     );
     expect(getFile(files, "public/_headers")).toContain(
       "X-Content-Type-Options: nosniff",
     );
 
-    const ciOnly = generateScaffoldFiles(
+    const ciOnlyFiles = generateScaffoldFiles(
       buildDefaultOptions("demo-ci-only", {
         projectType: "web",
         webDeploy: "ci-only",
       }),
-    ).map((f) => f.path);
+    );
+    const ciOnly = ciOnlyFiles.map((f) => f.path);
+    expect(ciOnly).toContain(".github/workflows/ci.yml");
     expect(ciOnly).not.toContain(".github/workflows/deploy.yml");
     expect(ciOnly).not.toContain("public/_headers");
+    const ciOnlyYml = getFile(ciOnlyFiles, ".github/workflows/ci.yml");
+    expect(ciOnlyYml).toContain("ci-release --prerelease");
+    expect(ciOnlyYml).not.toContain("deploy_target");
   });
 });
 
 describe("generateScaffoldFiles: Public Tauri の配布サイトと Linux 名称", () => {
-  test("Public Tauri は <repo>.ank.red の配布サイトと安定版リリース連動の配備を生成する", () => {
+  test("Public Tauri は <repo>.ank.red の配布サイトと単一 ci.yml 内 deploy-site ジョブを生成する", () => {
     const files = generateScaffoldFiles(
       buildDefaultOptions("demo-desk", {
         projectType: "tauri",
@@ -1126,6 +1199,12 @@ describe("generateScaffoldFiles: Public Tauri の配布サイトと Linux 名称
       }),
     );
     assertAllStructuredFilesValid(files);
+    expect(files.some((f) => f.path === ".github/workflows/release.yml")).toBe(
+      false,
+    );
+    expect(
+      files.some((f) => f.path === ".github/workflows/deploy-site.yml"),
+    ).toBe(false);
     expect(getFile(files, "site/CNAME")).toBe("demo-desk.ank.red\n");
     const site = getFile(files, "site/index.html");
     expect(site).toContain(
@@ -1134,26 +1213,25 @@ describe("generateScaffoldFiles: Public Tauri の配布サイトと Linux 名称
     expect(site).toContain("デモ デスク");
     expect(site).toContain(`ANKRED — "Creative be FREE"`);
 
-    const release = Bun.YAML.parse(
-      getFile(files, ".github/workflows/release.yml"),
-    ) as { name: string };
-    const deploySite = Bun.YAML.parse(
-      getFile(files, ".github/workflows/deploy-site.yml"),
-    ) as {
-      on: { workflow_run: { workflows: string[]; types: string[] } };
+    const ci = Bun.YAML.parse(getFile(files, ".github/workflows/ci.yml")) as {
       jobs: {
-        build: { if: string; steps: Array<{ with?: { path?: string } }> };
+        "deploy-site": {
+          needs: string[];
+          if: string;
+          steps: Array<{ with?: { path?: string } }>;
+        };
       };
     };
-    expect(deploySite.on.workflow_run.workflows).toEqual([release.name]);
-    expect(deploySite.on.workflow_run.types).toEqual(["completed"]);
-    expect(deploySite.jobs.build.if).toContain(
-      "github.event.workflow_run.conclusion == 'success'",
-    );
-    expect(deploySite.jobs.build.if).toContain(
-      "!contains(github.event.workflow_run.head_branch, '-')",
-    );
-    expect(deploySite.jobs.build.steps.at(-1)?.with?.path).toBe("site");
+    expect(ci.jobs["deploy-site"].needs).toEqual([
+      "verify",
+      "prepare-release",
+      "finalize-release",
+    ]);
+    expect(ci.jobs["deploy-site"].if).toContain("is_prerelease != 'true'");
+    expect(ci.jobs["deploy-site"].if).toContain("inputs.deploy_site == true");
+    expect(
+      ci.jobs["deploy-site"].steps.find((s) => s.with?.path === "site"),
+    ).toBeDefined();
   });
 
   test("Linux は英字の実行ファイル名と、表示名を記載した .desktop を分離する", () => {

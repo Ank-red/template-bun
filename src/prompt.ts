@@ -608,7 +608,7 @@ export async function runInteractiveWizard(
           [
             {
               value: "cloudflare-pages",
-              desc: "Cloudflare Pages (wrangler.toml + deploy.yml)",
+              desc: "Cloudflare Pages (wrangler.toml + 単一 ci.yml)",
             },
             { value: "ci-only", desc: "GitHub Actions CI のみ (ci.yml)" },
           ],

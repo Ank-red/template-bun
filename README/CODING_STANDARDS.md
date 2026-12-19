@@ -27,12 +27,12 @@
   - `templates/`:
     - `docs.ts`: `AGENTS.md`, `README.md`, `README/DEVELOPMENT.md`, `README/CODING_STANDARDS.md`, `README/img/overview.svg`, `.gitignore`, `LICENSE`（`GPL-3.0-only` / `UNLICENSED`）生成。
     - `licenseGpl3.ts`: 生成テンプレート用 GNU General Public License v3.0 (`GPL-3.0-only`) 全文定数。
-    - `bunLib.ts`: Bun CLI / ライブラリ向けファイル群と `ci.yml` / 自動プレリリース `release.yml` 生成。
-    - `frontend.ts`: Web / Tauri UI（Svelte 5 Vite / Vanilla、TS / JS、BeerCSS / 最小 CSS、Favicon、アプリ内蔵 README ガイド、`bun --bun`、Tauri 非ブラウザモック、Cloudflare Pages、`ci.yml`）生成。
+    - `bunLib.ts`: Bun CLI / ライブラリ向けファイル群と単一 `ci.yml`（`ank-dev ci-release`、Public は npm OIDC / Private は `--require-private`）生成。
+    - `frontend.ts`: Web / Tauri UI（Svelte 5 Vite / Vanilla、TS / JS、BeerCSS / 最小 CSS、Favicon、アプリ内蔵 README ガイド、`bun --bun`、Tauri 非ブラウザモック、Cloudflare Pages、単一 `ci.yml`）生成。
     - `pwa.ts`: Web / PWA 標準 4 点セット（Manifest・アセット・`pwa.css`・`viewTransition`）生成。
-    - `downloadSite.ts`: Public Tauri 公式配布サイト（`site/`）生成。
-    - `tauri.ts`: `src-tauri/` 一式・既定アイコン 6 種・PR 検証 `ci.yml`・統一自動プレリリース `release.yml` 生成。
-    - `rustCrate.ts`: Pure Rust クレート一式と `ci.yml` / 自動プレリリース `release.yml` 生成。
+    - `downloadSite.ts`: Public Tauri 公式配布サイト（`site/`）生成（配備は `ci.yml` の `deploy-site` ジョブに統合）。
+    - `tauri.ts`: `src-tauri/` 一式・既定アイコン 6 種・単一 `ci.yml`（`--draft` / `--finalize`、Public は `--fix-updater-json` ＆ `deploy-site`）生成。
+    - `rustCrate.ts`: Pure Rust クレート一式と単一 `ci.yml`（`ank-dev ci-release`、Public は crates.io OIDC / Private は `--require-private`）生成。
 - `tests/`: 引数解析・全スタック組み合わせ生成・エスケープ・バイナリヘッダ・実ディレクトリ書き出し検証テスト。
 
 ---
