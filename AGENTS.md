@@ -14,8 +14,8 @@
 
 ## 2. ブランチ・PR 運用原則
 
-- **1 変更 1 ブランチ 1 PR**: `prime` ブランチへの直接コミット／直接 push を禁止し、目的別の作業ブランチ（`feat/*`, `fix/*`, `sec/*`, `docs/*`）から `gh pr create --base prime` で Pull Request を提出する。
-- **PR 同梱プレリリース**: プレリリース更新時は作業ブランチ上で `bun run release:pre -- --no-push` によりバージョン更新コミットを同梱し、`prime` マージ後に CI で自動タグ付け・Pre-release 公開を行う。
+- **`develop` 統合と完成後 `develop` → `prime` PR**: `prime` ブランチへの直接コミット／直接 push を禁止する。日常の開発・修正は作業ブランチ（例: `add/*`, `change/*`, `fix/*`, `remove/*`, `dev/*`）から `develop` ブランチへ集約し、全検証ゲート通過後に `origin/develop` へ push する。完成後に司令の指示を受けて `gh pr create --base prime --head develop` により `develop` → `prime` の Pull Request を発行する。
+- **リリース処理と CI 一元化**: プレリリース・安定版を問わず、バージョンバンプ・リリース処理はすべて司令（人間）が実施する。検証・リリース・公開は単一の `.github/workflows/ci.yml` と `ank-dev ci-release` に集約する。
 
 ## 3. プロジェクト概要・固有ドキュメント
 
