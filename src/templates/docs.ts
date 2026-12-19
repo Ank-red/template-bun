@@ -106,8 +106,8 @@ ${commonSection}
 
 ## 2. ブランチ・PR 運用原則
 
-- **1 変更 1 ブランチ 1 PR**: \`prime\` ブランチへの直接コミット／直接 push を禁止し、目的別の作業ブランチ（\`feat/*\`, \`fix/*\`, \`sec/*\`, \`docs/*\`）から \`gh pr create --base prime\` で Pull Request を提出する。
-- **PR 同梱プレリリース**: プレリリース更新時は作業ブランチ上で \`bun run release:pre -- --no-push\` によりバージョン更新コミットを同梱し、\`prime\` マージ後に CI で自動タグ付け・Pre-release 公開を行う。${privateGuard}
+- **\`develop\` 統合と完成後 \`develop\` → \`prime\` PR**: \`prime\` ブランチへの直接コミット／直接 push を禁止する。日常の開発・修正は作業ブランチ（例: \`add/*\`, \`change/*\`, \`fix/*\`, \`remove/*\`, \`dev/*\`）から \`develop\` ブランチへ集約し、全検証ゲート通過後に \`origin/develop\` へ push する。完成後に司令の指示を受けて \`gh pr create --base prime --head develop\` により \`develop\` → \`prime\` の Pull Request を発行する。
+- **リリース処理と CI 一元化**: プレリリース・安定版を問わず、バージョンバンプ・リリース処理はすべて司令（人間）が実施する。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約する。${privateGuard}
 
 ## 3. プロジェクト概要・固有ドキュメント
 
@@ -364,10 +364,7 @@ cargo test
 - \`.github/workflows/ci.yml\`, \`release.yml\`: PR 検証 CI ＆ 自動プレリリース統合ワークフロー`;
   }
 
-  const releaseGuide =
-    options.projectType === "rust-crate"
-      ? `プレリリース更新時は作業ブランチ上で \`Cargo.toml\` のバージョンを更新（または \`bun run ../toolkit-dev/src/release.ts pre --no-push\`）して PR を作成します。\`prime\` へマージされると \`.github/workflows/release.yml\` が未タグの \`-pre.*\` を自動検知して注釈付きタグ作成・GitHub Pre-release 公開を行います。`
-      : `プレリリース更新時は作業ブランチ上で \`bun run release:pre -- --no-push\` を実行してバージョン更新コミットを PR に同梱します。\`prime\` へマージされると、リリースワークフローが未タグの \`-pre.*\` を自動検知して検証・タグ作成・GitHub Pre-release 公開を行います。`;
+  const releaseGuide = `プレリリース・安定版を問わず、バージョンバンプ・リリース処理はすべて司令（人間）が実施します。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約しています。`;
 
   const extraSections: string[] = [];
   if (isPwaProject(options)) {

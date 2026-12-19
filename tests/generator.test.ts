@@ -917,7 +917,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(selfAgents).not.toContain("Handler One");
     expect(selfAgents).not.toContain("Processor");
     expect(selfAgents).toContain("## 6. コミット規約");
-    expect(selfAgents).toContain("1 変更 1 ブランチ 1 PR");
+    expect(selfAgents).toContain(
+      "`develop` 統合と完成後 `develop` → `prime` PR",
+    );
 
     // 全生成テンプレートの検証
     for (const projectType of [
@@ -966,7 +968,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
           "github:Ank-red/toolkit-dev#prime",
         );
       }
-      expect(agentsMd).toContain("1 変更 1 ブランチ 1 PR");
+      expect(agentsMd).toContain(
+        "`develop` 統合と完成後 `develop` → `prime` PR",
+      );
       if (projectType === "web" || projectType === "tauri") {
         expect(agentsMd).toContain("chrome-devtools");
       }
