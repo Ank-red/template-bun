@@ -11,26 +11,25 @@ bun test                  # 全スタック組み合わせ生成・エスケー�
 
 ## ディレクトリ構成
 
-| パス                            | 役割                                                                                   |
-| :------------------------------ | :------------------------------------------------------------------------------------- |
-| `cli.ts`                        | 対話型ウィザードおよび非対話フラグ実行の CLI エントリーポイント                        |
-| `index.ts`                      | ライブラリ利用向けの一括再エクスポート窓口                                             |
-| `src/types.ts`                  | オプション型（`ScaffoldOptions`）・バージョン定数・命名検証（Windows/Rust 予約語防御） |
-| `src/escape.ts`                 | フォーマット別文字列エスケープ（TOML / YAML / HTML / JS / Rust）                       |
-| `src/tauriIcons.ts`             | Tauri v2 既定アイコン 6 種（PNG / ICO / ICNS）の純粋バイナリ生成                       |
-| `src/prompt.ts`                 | CLI 引数パーサーおよび日本語対話ウィザード                                             |
-| `src/generator.ts`              | `GeneratedFile[]` を組み立てる純粋オーケストレータ                                     |
-| `src/writer.ts`                 | 境界検証付きファイル書き出し・`git init -b prime`・`bun install`                       |
-| `src/templates/*.ts`            | ドキュメント・Web/Tauri フロントエンド・Tauri バックエンド・Bun Lib・Rust Crate 生成   |
-| `tests/*.test.ts`               | 全マトリクス生成・エスケープ・Tauri アイコンヘッダ・実書き出しテスト                   |
-| `.github/workflows/ci.yml`      | PR / `prime` 向け最小権限検証ワークフロー                                              |
-| `.github/workflows/release.yml` | `prime` マージ時自動プレリリース統合ワークフロー                                       |
+| パス                       | 役割                                                                                   |
+| :------------------------- | :------------------------------------------------------------------------------------- |
+| `cli.ts`                   | 対話型ウィザードおよび非対話フラグ実行の CLI エントリーポイント                        |
+| `index.ts`                 | ライブラリ利用向けの一括再エクスポート窓口                                             |
+| `src/types.ts`             | オプション型（`ScaffoldOptions`）・バージョン定数・命名検証（Windows/Rust 予約語防御） |
+| `src/escape.ts`            | フォーマット別文字列エスケープ（TOML / YAML / HTML / JS / Rust）                       |
+| `src/tauriIcons.ts`        | Tauri v2 既定アイコン 6 種（PNG / ICO / ICNS）の純粋バイナリ生成                       |
+| `src/prompt.ts`            | CLI 引数パーサーおよび日本語対話ウィザード                                             |
+| `src/generator.ts`         | `GeneratedFile[]` を組み立てる純粋オーケストレータ                                     |
+| `src/writer.ts`            | 境界検証付きファイル書き出し・`git init -b prime`・`bun install`                       |
+| `src/templates/*.ts`       | ドキュメント・Web/Tauri フロントエンド・Tauri バックエンド・Bun Lib・Rust Crate 生成   |
+| `tests/*.test.ts`          | 全マトリクス生成・エスケープ・Tauri アイコンヘッダ・実書き出しテスト                   |
+| `.github/workflows/ci.yml` | 検証・リリースを一元化する単一ワークフロー（`ank-dev ci-release`）                     |
 
-## リリース運用（PR 同梱バンプ ＆ 自動プレリリース）
+## リリース運用（`develop` 統合 → `prime` PR・単一 `ci.yml`）
 
-1. 作業ブランチ上で実装・テスト完了後、`bun run release:pre -- --no-push` を実行してバージョン更新および `README/CHANGELOG.md` 更新コミットを PR に同梱します。
-2. `gh pr create --base prime` で PR を提出し、CI（`bun run check` / `bun test`）通過と承認後に `prime` へマージします。
-3. `prime` へのマージ時に `.github/workflows/release.yml` が未タグの `-pre.*` バージョンを自動検知し、検証通過後に注釈付きタグ作成・push・GitHub Pre-release 公開まで自動完走します。
+1. 日常の開発・修正は `develop` ブランチへ統合し、`bun run check` / `bun test` を通過させてから `origin/develop` へ push します。
+2. バージョン更新（`bun run release <patch|minor|major|pre>`）と `prime` へのリリース判断は司令（人間）が実施します。
+3. `develop` → `prime` の PR がマージされると、単一の `.github/workflows/ci.yml` が検証後に未タグ版を自動検知し、注釈付きタグ作成・push・GitHub Release 公開（安定版のみ本番配備・レジストリ公開）までを一気通貫で実行します。
 
 ## 関連ドキュメント
 

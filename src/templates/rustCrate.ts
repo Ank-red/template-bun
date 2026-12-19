@@ -79,26 +79,74 @@ mod tests {
 }
 `;
 
-  const ciYml = `name: CI
+  const releasePermissions = isUnlicensed
+    ? `      contents: write`
+    : `      contents: write
+      id-token: write`;
+
+  const releaseSteps = isUnlicensed
+    ? `      - name: Verify private guard, tag & GitHub Release
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: >-
+          bunx @ankred/toolkit-dev@latest ci-release --require-private
+          --prerelease "\${{ inputs.prerelease || 'auto' }}"`
+    : `      - name: Tag, GitHub Release & crates.io publish check
+        id: prepare
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: >-
+          bunx @ankred/toolkit-dev@latest ci-release --crates
+          --prerelease "\${{ inputs.prerelease || 'auto' }}"
+
+      - name: Authenticate with crates.io (OIDC Trusted Publishing)
+        id: auth
+        if: steps.prepare.outputs.should_publish_crates == 'true'
+        uses: rust-lang/crates-io-auth-action@v1
+
+      - name: Publish crate to crates.io
+        if: steps.prepare.outputs.should_publish_crates == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: \${{ steps.auth.outputs.token }}
+        run: bunx @ankred/toolkit-dev@latest ci-release --publish-crates-only`;
+
+  const ciYml = `name: CI & リリース
 
 on:
   push:
     branches:
       - prime
+      - develop
     tags:
       - "v*"
   pull_request:
     branches:
       - prime
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "プレリリース判定モード（プレリリース版は強制 true）"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    name: Format, Clippy & Test
-    runs-on: ubuntu-latest
+    name: Format, Clippy & Test (\${{ matrix.os }})
+    runs-on: \${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -119,6 +167,38 @@ jobs:
 
       - name: Run tests
         run: cargo test
+
+  release:
+    name: ${isUnlicensed ? "Release" : "Release & Publish"}
+    needs: verify
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/prime' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-\${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+${releasePermissions}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+${releaseSteps}
 `;
 
   const toolkitDevConfig = `${JSON.stringify(
@@ -134,145 +214,10 @@ jobs:
     2,
   )}\n`;
 
-  const privateGuardStep = isUnlicensed
-    ? `      - name: Verify repository is private (UNLICENSED guard)
-        env:
-          GH_TOKEN: \${{ github.token }}
-        run: |
-          IS_PRIVATE="\$(gh api "/repos/\${GITHUB_REPOSITORY}" --jq '.private')"
-          if [ "\${IS_PRIVATE}" != "true" ]; then
-            echo "::error::UNLICENSED リポジトリが Public になっています。リリースを緊急中止します。" >&2
-            exit 1
-          fi
-
-`
-    : "";
-
-  const releaseYml = `name: Release
-
-on:
-  push:
-    branches:
-      - prime
-    tags:
-      - "v*"
-  workflow_dispatch:
-    inputs:
-      prerelease:
-        description: "プレリリース判定モード"
-        required: false
-        default: "auto"
-        type: choice
-        options:
-          - auto
-          - "true"
-          - "false"
-
-permissions:
-  contents: write
-
-jobs:
-  release:
-    runs-on: ubuntu-latest
-    steps:
-${privateGuardStep}      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Setup Rust stable
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-
-      - name: Format check
-        run: cargo fmt --check
-
-      - name: Clippy lint
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: Run tests
-        run: cargo test
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Create or update GitHub Release
-        env:
-          GH_TOKEN: \${{ github.token }}
-          EVENT_NAME: \${{ github.event_name }}
-          REF_NAME: \${{ github.ref_name }}
-          INPUT_PRERELEASE: \${{ inputs.prerelease }}
-        run: |
-          if [ "\${EVENT_NAME}" = "push" ] && [ "\${GITHUB_REF}" = "refs/heads/prime" ]; then
-            VER="\$(bun -e 'const toml = await Bun.file("Cargo.toml").text(); const pkg = toml.split(/^\\[package\\]/m)[1]?.split(/^\\[/m)[0] ?? ""; const m = /^\\s*version\\s*=\\s*"([^"]+)"/m.exec(pkg); console.log(m?.[1]?.trim() ?? "");')"
-            if [ -z "\${VER}" ]; then
-              echo "::error::Cargo.toml からバージョンを取得できませんでした。" >&2
-              exit 1
-            fi
-            TAG_NAME="v\${VER}"
-            IS_PRE="\$(bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease "\${TAG_NAME}")"
-            if [ "\${IS_PRE}" != "true" ]; then
-              echo "Not a prerelease version on prime; skipping."
-              exit 0
-            fi
-            if git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null 2>&1; then
-              echo "Tag \${TAG_NAME} already exists; skipping."
-              exit 0
-            fi
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "\${TAG_NAME}" -m "Release \${TAG_NAME}"
-            git push origin "refs/tags/\${TAG_NAME}"
-          elif [ "\${EVENT_NAME}" = "push" ]; then
-            TAG_NAME="\${REF_NAME}"
-            IS_PRE="\$(bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease "\${TAG_NAME}")"
-          else
-            TAG_NAME="\$(git describe --tags --abbrev=0 2>/dev/null || true)"
-            if [ -z "\${TAG_NAME}" ]; then
-              echo "::error::公開対象の Git タグが見つかりません。先に v* タグを作成して push してください。" >&2
-              exit 1
-            fi
-            if [ "\${INPUT_PRERELEASE}" = "true" ] || [ "\${INPUT_PRERELEASE}" = "false" ]; then
-              IS_PRE="\${INPUT_PRERELEASE}"
-            else
-              IS_PRE="\$(bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --check-prerelease "\${TAG_NAME}")"
-            fi
-          fi
-
-          NOTES_FILE="\$(mktemp)"
-          trap 'rm -f "\${NOTES_FILE}"' EXIT
-          bunx -p ${DEFAULT_VERSIONS.toolkitDev} ank-release-notes --tag "\${TAG_NAME}" > "\${NOTES_FILE}"
-          if [ ! -s "\${NOTES_FILE}" ] || [ -z "\$(tr -d '[:space:]' < "\${NOTES_FILE}")" ]; then
-            echo "Release \${TAG_NAME}" > "\${NOTES_FILE}"
-          fi
-
-          if gh release view "\${TAG_NAME}" >/dev/null 2>&1; then
-            if [ "\${IS_PRE}" = "true" ]; then
-              gh release edit "\${TAG_NAME}" --title "\${TAG_NAME}" --notes-file "\${NOTES_FILE}" --prerelease
-            else
-              gh release edit "\${TAG_NAME}" --title "\${TAG_NAME}" --notes-file "\${NOTES_FILE}" --prerelease=false
-            fi
-          else
-            if [ "\${IS_PRE}" = "true" ]; then
-              gh release create "\${TAG_NAME}" --title "\${TAG_NAME}" --notes-file "\${NOTES_FILE}" --prerelease
-            else
-              gh release create "\${TAG_NAME}" --title "\${TAG_NAME}" --notes-file "\${NOTES_FILE}"
-            fi
-          fi
-`;
-
   return [
     { path: "Cargo.toml", content: cargoToml },
     { path: "src/lib.rs", content: libRs },
     { path: "toolkit-dev.config.json", content: toolkitDevConfig },
     { path: ".github/workflows/ci.yml", content: ciYml },
-    { path: ".github/workflows/release.yml", content: releaseYml },
   ];
 }

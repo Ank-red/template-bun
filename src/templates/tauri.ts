@@ -11,10 +11,7 @@ import {
   type ScaffoldOptions,
   toRustCrateIdent,
 } from "../types.ts";
-import {
-  generateDownloadSiteFiles,
-  releaseWorkflowName,
-} from "./downloadSite.ts";
+import { generateDownloadSiteFiles, hasDownloadSite } from "./downloadSite.ts";
 import { DEFAULT_FAVICON_SVG } from "./frontend.ts";
 
 /**
@@ -290,29 +287,119 @@ pub fn get_app_status() -> Result<AppStatus, AppError> {
 }
 `;
 
-  const ciYml = `name: CI
+  const withSite = hasDownloadSite(options);
+  const workflowTitle = withSite
+    ? "CI・リリース・公式サイト配備"
+    : "CI & リリース";
+  const deploySiteInput = withSite
+    ? `      deploy_site:
+        description: "公式ダウンロードページ（GitHub Pages）を手動で再配備する"
+        required: false
+        default: false
+        type: boolean
+`
+    : "";
+  const signingEnv = enableUpdater
+    ? `          TAURI_SIGNING_PRIVATE_KEY: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+`
+    : "";
+  const draftFlags = [
+    "--draft",
+    ...(isUnlicensed ? ["--require-private"] : []),
+    `--title-prefix ${escapeYamlDoubleQuoted(options.appTitle)}`,
+    '--prerelease "$INPUT_PRERELEASE"',
+  ].join(" ");
+  const finalizeFlags = [
+    "--finalize",
+    ...(isUnlicensed ? ["--require-private"] : []),
+    ...(!isUnlicensed ? ["--fix-updater-json"] : []),
+    '--release-id "$RELEASE_ID"',
+    '--tag "$TAG_NAME"',
+    '--prerelease "$INPUT_PRERELEASE"',
+  ].join(" ");
+  const finalizeStepName = isUnlicensed
+    ? "Re-verify private guard & publish draft release"
+    : "Fix latest.json URLs & publish draft release";
+
+  const deploySiteJob = withSite
+    ? `
+  # 公式ダウンロードページは安定版の公開時または手動指定時のみ更新する
+  deploy-site:
+    name: Deploy Official Site (GitHub Pages)
+    needs: [verify, prepare-release, finalize-release]
+    if: \${{ !failure() && !cancelled() && needs.verify.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.deploy_site == true) || (needs.finalize-release.result == 'success' && needs.prepare-release.outputs.is_prerelease != 'true')) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+`
+    : "";
+
+  const ciYml = `name: ${workflowTitle}
 
 on:
-  push:
-    branches:
-      - prime
-    tags:
-      - "v*"
   pull_request:
     branches:
       - prime
+      - develop
+  push:
+    branches:
+      - prime
+      - develop
+    tags:
+      - "v*"
   workflow_dispatch:
-
+    inputs:
+      prerelease:
+        description: "Pre-release 判定 (auto: タグから自動判定 / true: 強制 Pre-release / false: 安定版)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - "auto"
+          - "true"
+          - "false"
+${deploySiteInput}
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${options.name}-\${{ github.ref }}
+  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
     name: Verify (Frontend & Rust)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
 
       - name: Install Linux dependencies
         run: |
@@ -322,6 +409,7 @@ jobs:
             libayatana-appindicator3-dev \\
             librsvg2-dev \\
             patchelf \\
+            libx11-dev \\
             libssl-dev \\
             libgtk-3-dev \\
             build-essential
@@ -350,183 +438,27 @@ jobs:
       - name: Frontend production build
         run: bun run build
 
-      - name: Rust format, clippy, and unit tests
-        working-directory: src-tauri
-        run: |
-          cargo fmt --check
-          cargo clippy -- -D warnings
-          cargo test
-`;
+      - name: Rust format check
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 
-  const signingEnv = enableUpdater
-    ? `          TAURI_SIGNING_PRIVATE_KEY: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-`
-    : "";
+      - name: Rust clippy check
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
-  const privateGuardStep = isUnlicensed
-    ? `      - name: Verify repository is private (UNLICENSED guard)
-        env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-        run: |
-          IS_PRIVATE="\$(gh api "/repos/\${GITHUB_REPOSITORY}" --jq '.private')"
-          if [ "\${IS_PRIVATE}" != "true" ]; then
-            echo "::error::UNLICENSED リポジトリが Public になっています。リリースを緊急中止します。" >&2
-            exit 1
-          fi
+      - name: Rust unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
 
-`
-    : "";
-
-  const releaseYml = `name: ${escapeYamlDoubleQuoted(releaseWorkflowName(options))}
-
-on:
-  push:
-    branches:
-      - prime
-    tags:
-      - "v*"
-  workflow_dispatch:
-    inputs:
-      prerelease:
-        description: "プレリリース判定モード"
-        required: false
-        default: "auto"
-        type: choice
-        options:
-          - auto
-          - "true"
-          - "false"
-
-permissions:
-  contents: write
-
-jobs:
-  verify:
-    name: Verify (Frontend & Rust)
-    runs-on: ubuntu-22.04
-    outputs:
-      should_release: \${{ steps.release_meta.outputs.should_release }}
-      tag_name: \${{ steps.release_meta.outputs.tag_name }}
-      is_prerelease: \${{ steps.release_meta.outputs.is_prerelease }}
-    steps:
-${privateGuardStep}      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install frontend dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Resolve release tag and prerelease flag
-        id: release_meta
-        shell: bash
-        env:
-          INPUT_PRERELEASE: \${{ inputs.prerelease }}
-        run: |
-          SHOULD_RELEASE="true"
-          CREATE_TAG="false"
-
-          if [[ "\${GITHUB_EVENT_NAME}" == "push" && "\${GITHUB_REF}" == "refs/heads/prime" ]]; then
-            PKG_VER="\$(bun -e 'const pkg = await Bun.file("package.json").json(); console.log(String(pkg.version ?? "").trim());')"
-            if [[ -z "\${PKG_VER}" ]]; then
-              echo "::error::package.json からバージョンを取得できませんでした。" >&2
-              exit 1
-            fi
-            TAG_NAME="v\${PKG_VER}"
-            IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
-            if [[ "\${IS_PRE}" != "true" ]]; then
-              echo "Not a prerelease version on prime; skipping release."
-              SHOULD_RELEASE="false"
-            elif git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null 2>&1; then
-              echo "Tag \${TAG_NAME} already exists; skipping release."
-              SHOULD_RELEASE="false"
-            else
-              CREATE_TAG="true"
-            fi
-          elif [[ "\${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG_NAME="\${GITHUB_REF_NAME}"
-            IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
-          else
-            PKG_VER="\$(bun -e 'const pkg = await Bun.file("package.json").json(); console.log(String(pkg.version ?? "").trim());')"
-            TAG_NAME="v\${PKG_VER}"
-            if ! git rev-parse -q --verify "refs/tags/\${TAG_NAME}" >/dev/null 2>&1; then
-              echo "::error::公開対象の Git タグ \${TAG_NAME} が見つかりません。先にタグを作成して push してください。" >&2
-              exit 1
-            fi
-            if [[ "\${INPUT_PRERELEASE}" == "true" || "\${INPUT_PRERELEASE}" == "false" ]]; then
-              IS_PRE="\${INPUT_PRERELEASE}"
-            else
-              IS_PRE="\$(bunx ank-release-notes --check-prerelease "\${TAG_NAME}")"
-            fi
-          fi
-
-          echo "should_release=\${SHOULD_RELEASE}" >> "\$GITHUB_OUTPUT"
-          echo "create_tag=\${CREATE_TAG}" >> "\$GITHUB_OUTPUT"
-          echo "tag_name=\${TAG_NAME:-}" >> "\$GITHUB_OUTPUT"
-          echo "is_prerelease=\${IS_PRE:-false}" >> "\$GITHUB_OUTPUT"
-
-      - name: Install Linux dependencies
-        if: steps.release_meta.outputs.should_release == 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \\
-            libwebkit2gtk-4.1-dev \\
-            libayatana-appindicator3-dev \\
-            librsvg2-dev \\
-            patchelf \\
-            libssl-dev \\
-            libgtk-3-dev \\
-            build-essential
-
-      - name: Setup Rust stable
-        if: steps.release_meta.outputs.should_release == 'true'
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Rust cache
-        if: steps.release_meta.outputs.should_release == 'true'
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
-
-      - name: Frontend type, Svelte & format check
-        if: steps.release_meta.outputs.should_release == 'true'
-        run: bun run check
-
-      - name: Rust format, clippy, and unit tests
-        if: steps.release_meta.outputs.should_release == 'true'
-        working-directory: src-tauri
-        run: |
-          cargo fmt --check
-          cargo clippy -- -D warnings
-          cargo test
-
-      - name: Create and push prerelease tag on prime merge
-        if: steps.release_meta.outputs.should_release == 'true' && steps.release_meta.outputs.create_tag == 'true'
-        shell: bash
-        env:
-          TAG_NAME: \${{ steps.release_meta.outputs.tag_name }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "\${TAG_NAME}" -m "Release \${TAG_NAME}"
-          git push origin "refs/tags/\${TAG_NAME}"
-
-  create-draft:
-    name: Create Draft Release
+  prepare-release:
+    name: Prepare Draft Release
     needs: verify
-    if: needs.verify.outputs.should_release == 'true'
-    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/prime' || startsWith(github.ref, 'refs/tags/')))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     outputs:
-      release_id: \${{ steps.draft_release.outputs.release_id }}
+      skipped: \${{ steps.draft.outputs.skipped }}
+      tag_name: \${{ steps.draft.outputs.tag_name }}
+      is_prerelease: \${{ steps.draft.outputs.is_prerelease }}
+      release_id: \${{ steps.draft.outputs.release_id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -539,69 +471,22 @@ ${privateGuardStep}      - name: Checkout repository
         with:
           bun-version: latest
 
-      - name: Install frontend dependencies
+      - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Create or update single draft release
-        id: draft_release
-        shell: bash
+      - name: Tag & create single draft release
+        id: draft
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: \${{ needs.verify.outputs.tag_name }}
-          IS_PRERELEASE: \${{ needs.verify.outputs.is_prerelease }}
-          APP_TITLE: ${escapeYamlDoubleQuoted(options.appTitle)}
-        run: |
-          set -euo pipefail
-          NOTES_FILE="\$(mktemp)"
-          trap 'rm -f "\${NOTES_FILE}"' EXIT
+          GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
+        run: bunx @ankred/toolkit-dev ci-release ${draftFlags}
 
-          bunx ank-release-notes --tag "\${TAG_NAME}" > "\${NOTES_FILE}"
-          if [[ ! -s "\${NOTES_FILE}" ]] || [[ -z "\$(tr -d '[:space:]' < "\${NOTES_FILE}")" ]]; then
-            printf 'Release %s\\n' "\${TAG_NAME}" > "\${NOTES_FILE}"
-          fi
-
-          EXISTING_ID="\$(gh api --paginate "/repos/\${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | {id, tag_name, draft}' | bun -e '
-            const raw = (await Bun.stdin.text()).trim();
-            const releases = raw ? raw.split("\\n").filter(Boolean).map((line) => JSON.parse(line.trim())) : [];
-            const tag = process.env.TAG_NAME;
-            const published = releases.find((r) => r.tag_name === tag && !r.draft);
-            if (published) {
-              console.error("::error::タグ " + tag + " の公開済みリリース (ID: " + published.id + ") が既に存在します。");
-              process.exit(2);
-            }
-            const draft = releases.find((r) => r.tag_name === tag && r.draft);
-            if (draft) console.log(String(draft.id));
-          ')"
-
-          PAYLOAD="\$(NOTES_FILE="\${NOTES_FILE}" EXISTING_ID="\${EXISTING_ID}" bun -e '
-            const body = (await Bun.file(process.env.NOTES_FILE).text()).trimEnd();
-            const payload = {
-              ...(process.env.EXISTING_ID ? {} : { tag_name: process.env.TAG_NAME }),
-              name: process.env.APP_TITLE + " " + process.env.TAG_NAME,
-              body,
-              draft: true,
-              prerelease: process.env.IS_PRERELEASE === "true",
-            };
-            console.log(JSON.stringify(payload));
-          ')"
-
-          if [[ -n "\${EXISTING_ID}" ]]; then
-            RELEASE_ID="\$(printf '%s' "\${PAYLOAD}" | gh api -X PATCH "/repos/\${GITHUB_REPOSITORY}/releases/\${EXISTING_ID}" --input - --jq '.id')"
-          else
-            RELEASE_ID="\$(printf '%s' "\${PAYLOAD}" | gh api -X POST "/repos/\${GITHUB_REPOSITORY}/releases" --input - --jq '.id')"
-          fi
-
-          if [[ -z "\${RELEASE_ID}" ]]; then
-            echo "::error::Draft リリース ID の取得に失敗しました。" >&2
-            exit 1
-          fi
-
-          echo "release_id=\${RELEASE_ID}" >> "\${GITHUB_OUTPUT}"
-
-  publish-tauri:
-    name: Build & Publish (\${{ matrix.label }})
-    needs: [verify, create-draft]
-    if: needs.verify.outputs.should_release == 'true'
+  build-tauri:
+    name: Build & Upload (\${{ matrix.label }})
+    needs: [prepare-release]
+    if: needs.prepare-release.outputs.skipped != 'true'
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -609,10 +494,9 @@ ${privateGuardStep}      - name: Checkout repository
           - platform: windows-latest
             label: Windows (x64 NSIS)
             args: "--target x86_64-pc-windows-msvc"
-          - platform: ubuntu-22.04
+          - platform: ubuntu-24.04
             label: Linux (x64 deb/rpm/AppImage)
             args: ""
-
     runs-on: \${{ matrix.platform }}
     steps:
       - name: Checkout repository
@@ -620,9 +504,10 @@ ${privateGuardStep}      - name: Checkout repository
         with:
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
 
       - name: Install Linux system dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y \\
@@ -630,6 +515,7 @@ ${privateGuardStep}      - name: Checkout repository
             libayatana-appindicator3-dev \\
             librsvg2-dev \\
             patchelf \\
+            libx11-dev \\
             libssl-dev \\
             libgtk-3-dev \\
             build-essential \\
@@ -654,32 +540,48 @@ ${privateGuardStep}      - name: Checkout repository
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build and upload Tauri bundle to draft release
+      - name: Build and upload Tauri bundle to shared draft release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
 ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
         with:
-          releaseId: \${{ needs.create-draft.outputs.release_id }}
-          tagName: \${{ needs.verify.outputs.tag_name }}
+          releaseId: \${{ needs.prepare-release.outputs.release_id }}
+          tagName: \${{ needs.prepare-release.outputs.tag_name }}
           releaseDraft: true
-          prerelease: \${{ needs.verify.outputs.is_prerelease == 'true' }}
+          prerelease: \${{ needs.prepare-release.outputs.is_prerelease == 'true' }}
           includeUpdaterJson: ${enableUpdater}
           args: \${{ matrix.args }}
 
   finalize-release:
     name: Publish GitHub Release
-    needs: [verify, create-draft, publish-tauri]
-    if: needs.verify.outputs.should_release == 'true'
-    runs-on: ubuntu-latest
+    needs: [prepare-release, build-tauri]
+    if: needs.prepare-release.outputs.skipped != 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - name: Publish draft release
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: ${finalizeStepName}
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          RELEASE_ID: \${{ needs.create-draft.outputs.release_id }}
-        run: |
-          gh api -X PATCH "/repos/\${GITHUB_REPOSITORY}/releases/\${RELEASE_ID}" -F draft=false
-`;
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_ID: \${{ needs.prepare-release.outputs.release_id }}
+          TAG_NAME: \${{ needs.prepare-release.outputs.tag_name }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
+        run: bunx @ankred/toolkit-dev ci-release ${finalizeFlags}
+${deploySiteJob}`;
 
   return [
     { path: "src-tauri/.gitignore", content: tauriGitignore },
@@ -701,7 +603,6 @@ ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
     { path: "src-tauri/src/commands/mod.rs", content: commandsRs },
     ...generateDefaultTauriIcons(),
     { path: ".github/workflows/ci.yml", content: ciYml },
-    { path: ".github/workflows/release.yml", content: releaseYml },
     {
       path: `src-tauri/linux/${options.name}.desktop`,
       content: buildLinuxDesktopEntry(options),

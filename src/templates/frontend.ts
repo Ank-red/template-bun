@@ -2,7 +2,6 @@ import {
   escapeHtml,
   escapeJsString,
   escapeTomlString,
-  escapeYamlDoubleQuoted,
   sanitizeSingleLine,
 } from "../escape.ts";
 import {
@@ -275,13 +274,8 @@ export function generateFrontendFiles(
     scripts.check = "bun fmt";
   }
 
-  scripts.update = "ank-update";
   scripts.changelog = "ank-changelog";
-  scripts["release:patch"] = "ank-release patch";
-  scripts["release:minor"] = "ank-release minor";
-  scripts["release:major"] = "ank-release major";
-  scripts["release:pre"] = "ank-release pre";
-  scripts["release:r"] = "ank-release release";
+  scripts.release = "ank-release";
 
   const toolkitDev: Record<string, unknown> = {
     release: {
@@ -384,44 +378,21 @@ export function generateFrontendFiles(
     });
 
     // グローバル型宣言（TS および JS + checkJs の双方で生成）
-    const beerRef = useBeerCss ? 'import type {} from "beercss";\n\n' : "";
+    const svelteRef = isSvelte ? '/// <reference types="svelte" />\n' : "";
+    const beerRef = useBeerCss ? '\nimport type {} from "beercss";\n' : "";
     const tauriWindowDecl = isTauri
-      ? `  interface Window {
+      ? `\ndeclare global {
+  interface Window {
     __TAURI_INTERNALS__?: Record<string, unknown>;
   }
-`
-      : "";
-    const dtsContent = `${beerRef}declare global {
-${tauriWindowDecl}  const __APP_TITLE__: string;
-  const __APP_VERSION__: string;
-  const __APP_HOMEPAGE__: string;
-  const __APP_DESCRIPTION__: string;
-  const __APP_AUTHOR_NAME__: string;
-  const __APP_AUTHOR_URL__: string;
-  const __APP_REPOSITORY_URL__: string;
-  const __APP_REPOSITORY_NAME__: string;
-  const __APP_LICENSE__: string;
-  const __APP_CHANGELOG__: ReadonlyArray<{
-    version: string;
-    date: string;
-    commits: ReadonlyArray<{
-      hash: string;
-      date: string;
-      category: "add" | "change" | "fix" | "remove" | "other";
-      message: string;
-      summary: string;
-    }>;
-  }>;
-  const __APP_README_HTML__: string;
-  const __APP_README_TOC__: ReadonlyArray<{
-    level: 1 | 2 | 3 | 4;
-    id: string;
-    text: string;
-  }>;
 }
 
 export {};
-`;
+`
+      : "";
+    const dtsContent = `${svelteRef}/// <reference types="vite/client" />
+/// <reference types="@ankred/toolkit-dev/env" />
+${beerRef}${tauriWindowDecl}`;
     files.push({
       path: "src/app.d.ts",
       content: dtsContent,
@@ -762,9 +733,75 @@ ${tauriBlock}
     );
   }
 
-  // Web プロジェクトの CI / デプロイ設定（cloudflare-pages でも PR 検証用 ci.yml を必ず生成）
+  // Web プロジェクトの単一 CI・リリース・配備ワークフロー（ci.yml に集約）
   if (options.projectType === "web") {
-    const ciYml = `name: CI
+    const isCfPages = options.webDeploy === "cloudflare-pages";
+    const isUnlicensed = options.license === "UNLICENSED";
+    const workflowName = isCfPages ? "CI・リリース・配備" : "CI & リリース";
+    const deployInputBlock = isCfPages
+      ? `      deploy_target:
+        description: "配備先環境 (auto: 安定版は本番/プレリリースは Preview / preview / production)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - "auto"
+          - "preview"
+          - "production"
+`
+      : "";
+    const releaseOutputsBlock = isCfPages
+      ? `    outputs:
+      deploy_target: \${{ steps.release.outputs.deploy_target }}
+`
+      : "";
+    const releaseEnvDeploy = isCfPages
+      ? `          INPUT_DEPLOY_TARGET: \${{ inputs.deploy_target || 'auto' }}\n`
+      : "";
+    const releaseFlags = [
+      ...(isUnlicensed ? ["--require-private"] : []),
+      '--prerelease "$INPUT_PRERELEASE"',
+      ...(isCfPages ? ['--deploy-target "$INPUT_DEPLOY_TARGET"'] : []),
+    ].join(" ");
+    const deployJobBlock = isCfPages
+      ? `
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: [verify, release]
+    if: github.event_name != 'pull_request' && needs.release.outputs.deploy_target != 'none'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build production bundle
+        run: bun run build
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ${distDir} --project-name=${options.name} --branch=\${{ needs.release.outputs.deploy_target == 'production' && 'prime' || 'preview' }}
+`
+      : "";
+
+    const ciYml = `name: ${workflowName}
 
 on:
   push:
@@ -776,17 +813,33 @@ on:
     branches:
       - prime
   workflow_dispatch:
-
+    inputs:
+      prerelease:
+        description: "Pre-release 判定 (auto: タグから自動判定 / true: 強制 Pre-release / false: 安定版)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - "auto"
+          - "true"
+          - "false"
+${deployInputBlock}
 permissions:
   contents: read
 
+concurrency:
+  group: ci-release-${isCfPages ? "deploy-" : ""}\${{ github.ref }}
+  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
-    name: Check & Build
+    name: Typecheck, Format & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -796,110 +849,50 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Type, Lint & Format check
+      - name: Type check & Format check
         run: bun run check
 
-      - name: Production build
+      - name: Build production bundle
         run: bun run build
-`;
+
+  release:
+    name: Release
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+${releaseOutputsBlock}    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Tag & GitHub Release
+        id: release
+        env:
+          GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
+${releaseEnvDeploy}        run: bunx @ankred/toolkit-dev ci-release ${releaseFlags}
+${deployJobBlock}`;
     files.push({ path: ".github/workflows/ci.yml", content: ciYml });
 
-    if (options.webDeploy === "cloudflare-pages") {
+    if (isCfPages) {
       const today = new Date().toISOString().slice(0, 10);
       const wranglerToml = `name = "${escapeTomlString(options.name)}"
 compatibility_date = "${today}"
 pages_build_output_dir = "./${distDir}"
 `;
-      const deployYml = `name: ${escapeYamlDoubleQuoted("公開ページのデプロイ")}
-
-# 出荷配備（Release-Gated Deploy）
-# - prime への push: プレビュー環境（--branch=preview）
-# - 安定版タグ vX.Y.Z の push: 本番環境（--branch=prime）。-pre.* などのプレリリースタグは対象外
-# - 手動実行: 配備先を選択。本番は安定版タグを選んで実行した場合のみ許可
-on:
-  push:
-    branches:
-      - prime
-    tags:
-      - "v*"
-  workflow_dispatch:
-    inputs:
-      target:
-        description: ${escapeYamlDoubleQuoted("配備先（production は安定版タグ vX.Y.Z を選択して実行）")}
-        type: choice
-        options:
-          - preview
-          - production
-        default: preview
-
-permissions:
-  contents: read
-  deployments: write
-
-concurrency:
-  group: deploy-\${{ github.ref }}
-  cancel-in-progress: false
-
-jobs:
-  deploy:
-    if: github.ref_type != 'tag' || !contains(github.ref_name, '-')
-    runs-on: ubuntu-latest
-    steps:
-      - name: 配備先の判定
-        id: target
-        env:
-          EVENT_NAME: \${{ github.event_name }}
-          REF_TYPE: \${{ github.ref_type }}
-          REF_NAME: \${{ github.ref_name }}
-          INPUT_TARGET: \${{ inputs.target }}
-        run: |
-          if [ "\$EVENT_NAME" = "workflow_dispatch" ]; then
-            TARGET="\$INPUT_TARGET"
-          elif [ "\$REF_TYPE" = "tag" ]; then
-            TARGET="production"
-          else
-            TARGET="preview"
-          fi
-          if [ "\$TARGET" = "production" ]; then
-            if [ "\$REF_TYPE" != "tag" ] || ! printf '%s' "\$REF_NAME" | grep -Eq '^v[0-9]+\\.[0-9]+\\.[0-9]+\$'; then
-              echo "::error::本番配備は安定版タグ vX.Y.Z からのみ実行できます（現在: \$REF_TYPE \$REF_NAME）"
-              exit 1
-            fi
-            echo "branch=prime" >> "\$GITHUB_OUTPUT"
-          else
-            echo "branch=preview" >> "\$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Bunのセットアップ
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: パッケージのインストール
-        run: bun install --frozen-lockfile
-
-      - name: 型・構文・フォーマットチェック
-        run: bun run check
-
-      - name: ビルド処理
-        run: bun run build
-
-      - name: Cloudflare Pagesに公開
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy ${distDir} --project-name=${options.name} --branch=\${{ steps.target.outputs.branch }}
-`;
-      files.push(
-        { path: "wrangler.toml", content: wranglerToml },
-        { path: ".github/workflows/deploy.yml", content: deployYml },
-      );
+      files.push({ path: "wrangler.toml", content: wranglerToml });
     }
   }
 
