@@ -20,13 +20,6 @@ export function downloadSiteHost(options: ScaffoldOptions): string {
   return `${options.name}.${DOWNLOAD_SITE_DOMAIN}`;
 }
 
-/**
- * リリースワークフローの表示名（`workflow_run` の監視対象と一致させる）
- */
-export function releaseWorkflowName(options: ScaffoldOptions): string {
-  return `Release ${options.appTitle}`;
-}
-
 function buildSiteHtml(options: ScaffoldOptions): string {
   const title = escapeHtml(sanitizeSingleLine(options.appTitle));
   const desc = escapeHtml(sanitizeSingleLine(options.description));

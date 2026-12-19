@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync, realpathSync, type Stats } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { hasControlChars } from "./escape.ts";
 import type { GeneratedFile } from "./types.ts";
 
 const BASE64_PREFIX = "base64:";
@@ -27,16 +28,6 @@ export interface WriteScaffoldOptions {
 export interface WriteScaffoldResult {
   targetDir: string;
   writtenCount: number;
-}
-
-function hasControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code <= 0x1f || code === 0x7f) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function tryLstat(targetPath: string): Stats | null {

@@ -1,15 +1,20 @@
 import path from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
+import { hasControlChars } from "./escape.ts";
+import type {
+  FrontendFramework,
+  ProjectType,
+  ScaffoldOptions,
+  ScriptLanguage,
+  UiLibrary,
+  WebDeployTarget,
+} from "./types.ts";
 import {
-  type FrontendFramework,
   normalizeProjectName,
-  type ProjectType,
-  type ScaffoldOptions,
-  type ScriptLanguage,
+  RUST_RESERVED_KEYWORDS,
   toAppTitle,
-  type UiLibrary,
-  type WebDeployTarget,
+  WINDOWS_RESERVED_NAMES,
 } from "./types.ts";
 
 /** CLI 引数パース結果 */
@@ -52,72 +57,6 @@ const VALUE_OPTIONS = new Set([
   "--owner",
 ]);
 
-const WINDOWS_RESERVED_NAMES = new Set([
-  "con",
-  "prn",
-  "aux",
-  "nul",
-  "com1",
-  "com2",
-  "com3",
-  "com4",
-  "com5",
-  "com6",
-  "com7",
-  "com8",
-  "com9",
-  "lpt1",
-  "lpt2",
-  "lpt3",
-  "lpt4",
-  "lpt5",
-  "lpt6",
-  "lpt7",
-  "lpt8",
-  "lpt9",
-]);
-
-const RUST_2024_KEYWORDS = new Set([
-  "gen",
-  "fn",
-  "mod",
-  "crate",
-  "super",
-  "self",
-  "async",
-  "await",
-  "match",
-  "type",
-  "impl",
-  "struct",
-  "enum",
-  "trait",
-  "pub",
-  "use",
-  "let",
-  "mut",
-  "const",
-  "static",
-  "unsafe",
-  "extern",
-  "where",
-  "return",
-  "break",
-  "continue",
-  "if",
-  "else",
-  "for",
-  "in",
-  "while",
-  "loop",
-  "move",
-  "ref",
-  "as",
-  "dyn",
-  "true",
-  "false",
-]);
-
 const KNOWN_LICENSES = new Set([
   "GPL-3.0-only",
   "MPL-2.0 OR GPL-3.0-only",
@@ -135,16 +74,6 @@ const GITHUB_OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 const TAURI_IDENTIFIER_PATTERN =
   /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)+$/;
 
-function hasControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code <= 0x1f || code === 0x7f) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function validateProjectName(raw: string): string {
   if (hasControlChars(raw)) {
     throw new Error(`プロジェクト名に制御文字は使用できません: "${raw}"`);
@@ -156,7 +85,7 @@ function validateProjectName(raw: string): string {
       `Windows デバイス予約名はプロジェクト名に使用できません: "${name}"`,
     );
   }
-  if (RUST_2024_KEYWORDS.has(name) || RUST_2024_KEYWORDS.has(snake)) {
+  if (RUST_RESERVED_KEYWORDS.has(name) || RUST_RESERVED_KEYWORDS.has(snake)) {
     throw new Error(
       `Rust 2024 予約キーワードはプロジェクト名に使用できません: "${name}"`,
     );
