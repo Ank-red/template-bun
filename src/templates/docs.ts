@@ -99,6 +99,11 @@ ${stackRefs.join("\n")}
 - 型チェックを緩めたり、\`any\` への逃避を行わない。
 - 応答・実装計画・コードコメント・コミットメッセージは日本語で行う。`;
 
+  const ltsRule =
+    options.projectType === "tauri"
+      ? `\n- **旧メジャー保守（LTS ブランチ）**: ネイティブアプリの旧メジャー（最大でも直前メジャー \`N-1\`）を保守する場合は、保護ブランチ \`lts/v<MAJOR>\`（直接コミット／直接 push 禁止・サポート終了時に削除）を用い、重大な不具合・セキュリティ修正のみを PR 経由で統合する。`
+      : "";
+
   const privateGuard = isUnlicensed
     ? `\n- **非公開リポジトリ安全弁（\`UNLICENSED\`）**: リモートへ push する直前に必ず \`gh repo view ${sanitizeSingleLine(options.githubOwner)}/${sanitizeSingleLine(options.name)} --json isPrivate,visibility\` で **Private** であることを確認し、万一 Public だった場合は即時中止すること。`
     : "";
@@ -109,8 +114,8 @@ ${commonSection}
 
 ## 2. ブランチ・PR 運用原則
 
-- **\`develop\` 統合と完成後 \`develop\` → \`prime\` PR**: \`prime\` ブランチへの直接コミット／直接 push を禁止する。日常の開発・修正は作業ブランチ（例: \`add/*\`, \`change/*\`, \`fix/*\`, \`remove/*\`, \`dev/*\`）から \`develop\` ブランチへ集約し、全検証ゲート通過後に \`origin/develop\` へ push する。完成後に司令の指示を受けて \`gh pr create --base prime --head develop\` により \`develop\` → \`prime\` の Pull Request を発行する。
-- **リリース処理と CI 一元化**: プレリリース・安定版を問わず、バージョンバンプ・リリース処理はすべて司令（人間）が実施する。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約する。${privateGuard}
+- **\`develop\` 統合と完成後 \`develop\` → \`prime\` PR**: \`prime\` ブランチへの直接コミット／直接 push を禁止する。日常の開発・修正は作業ブランチ（例: \`add/*\`, \`change/*\`, \`fix/*\`, \`remove/*\`, \`dev/*\`）から \`develop\` ブランチへ集約し、全検証ゲート通過後に \`origin/develop\` へ push する。完成後に開発者の指示を受けて \`gh pr create --base prime --head develop\` により \`develop\` → \`prime\` の Pull Request を発行する。
+- **リリース処理と CI 一元化**: プレリリース・安定版を問わず、バージョンバンプ・リリース処理はすべて開発者が実施する。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約する。${ltsRule}${privateGuard}
 
 ## 3. プロジェクト概要・固有ドキュメント
 
@@ -368,7 +373,7 @@ cargo test
 - \`.github/workflows/ci.yml\`: 検証・リリース・公開を一元化する単一ワークフロー`;
   }
 
-  const releaseGuide = `日常の開発・修正は \`develop\` ブランチへ統合し、完了後に \`develop\` → \`prime\` の PR を発行します。プレリリース・安定版を問わず、バージョン更新（\`bun run release <patch|minor|major|pre>\`）とリリース処理はすべて司令（人間）が実施します。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約しています。`;
+  const releaseGuide = `日常の開発・修正は \`develop\` ブランチへ統合し、完了後に \`develop\` → \`prime\` の PR を発行します。プレリリース・安定版を問わず、バージョン更新（\`bun run release <patch|minor|major|pre>\`）とリリース処理はすべて開発者が実施します。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約しています。`;
 
   const extraSections: string[] = [];
   if (isPwaProject(options)) {

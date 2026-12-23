@@ -28,7 +28,7 @@ bun test                  # 全スタック組み合わせ生成・エスケー�
 ## リリース運用（`develop` 統合 → `prime` PR・単一 `ci.yml`）
 
 1. 日常の開発・修正は `develop` ブランチへ統合し、`bun run check` / `bun test` を通過させてから `origin/develop` へ push します。
-2. バージョン更新（`bun run release <patch|minor|major|pre>`）と `prime` へのリリース判断は司令（人間）が実施します。
+2. バージョン更新（`bun run release <patch|minor|major|pre>`）と `prime` へのリリース判断は開発者が実施します。
 3. `develop` → `prime` の PR がマージされると、単一の `.github/workflows/ci.yml` が検証後に未タグ版を自動検知し、注釈付きタグ作成・push・GitHub Release 公開（安定版のみ本番配備・レジストリ公開）までを一気通貫で実行します。
 
 ## 関連ドキュメント

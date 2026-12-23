@@ -255,9 +255,11 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).toContain(".github/workflows/ci.yml");
     expect(paths).not.toContain("wrangler.toml");
     expect(paths).not.toContain(".github/workflows/deploy.yml");
-    expect(getFile(files, "AGENTS.md")).not.toContain(
-      "../ankred-handler-one/COMMON_AGENTS.md",
-    );
+    const agentsMd = getFile(files, "AGENTS.md");
+    expect(agentsMd).not.toContain("../ankred-handler-one/COMMON_AGENTS.md");
+    expect(agentsMd).not.toContain("司令");
+    expect(agentsMd).toContain("開発者の指示を受けて");
+    expect(agentsMd).toContain("開発者が実施する");
   });
 
   test("web + svelte-vite + BeerCSS はルート直下 index.html からラッパーなしで body 直下へマウントする", () => {
@@ -967,10 +969,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     ).text();
     expect(selfAgents).not.toContain("Handler One");
     expect(selfAgents).not.toContain("Processor");
-    expect(selfAgents).toContain("## 6. コミット規約");
-    expect(selfAgents).toContain(
-      "`develop` 統合と完成後 `develop` → `prime` PR",
-    );
+    expect(selfAgents).not.toContain("司令");
+    expect(selfAgents).toContain("## 4. 検証ゲート（完了報告前に必須実行）");
+    expect(selfAgents).toContain("`develop` → `prime`");
+    expect(selfAgents).toContain("`standards/common.md` §5");
 
     // 全生成テンプレートの検証
     for (const projectType of [
@@ -996,6 +998,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       expect(agentsMd).toContain("../ankred-handler-one/COMMON_AGENTS.md");
       expect(agentsMd).not.toContain("Handler One");
       expect(agentsMd).not.toContain("Processor");
+      expect(agentsMd).not.toContain("司令");
+      expect(agentsMd).toContain("開発者の指示を受けて");
+      expect(agentsMd).toContain("開発者が実施する");
       expect(agentsMd).toContain("## 5. コミット規約");
       expect(agentsMd).toContain("| `Dev:`");
       expect(files.some((f) => f.path === "CLAUDE.md")).toBe(false);
@@ -1003,9 +1008,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       expect(getFile(files, "README.md")).toContain(
         `ANKRED — "Creative be FREE"`,
       );
-      expect(getFile(files, "README/DEVELOPMENT.md")).not.toContain(
-        "bun run context",
-      );
+      const devMd = getFile(files, "README/DEVELOPMENT.md");
+      expect(devMd).not.toContain("bun run context");
+      expect(devMd).not.toContain("司令");
+      expect(devMd).toContain("開発者が実施します");
       const pkgFile = files.find((f) => f.path === "package.json");
       if (pkgFile) {
         const pkg = JSON.parse(pkgFile.content) as {
@@ -1029,6 +1035,11 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       );
       if (projectType === "web" || projectType === "tauri") {
         expect(agentsMd).toContain("chrome-devtools");
+      }
+      if (projectType === "tauri") {
+        expect(agentsMd).toContain("lts/v<MAJOR>");
+      } else {
+        expect(agentsMd).not.toContain("lts/v<MAJOR>");
       }
 
       expect(getFile(files, "README/CODING_STANDARDS.md")).toContain(
