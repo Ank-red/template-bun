@@ -70,7 +70,7 @@ describe("writeScaffold: 実ディレクトリ書き出し＆生成物検証", (
         });
         expect(existsSync(path.join(tempDir, "AGENTS.md"))).toBe(true);
         expect(existsSync(path.join(tempDir, "CLAUDE.md"))).toBe(false);
-        const check = Bun.spawnSync(["bun", "fmt", "--check"], {
+        const check = Bun.spawnSync(["bun", "fmt", "--no-script", "--check"], {
           cwd: tempDir,
           stdout: "pipe",
           stderr: "pipe",

@@ -64,8 +64,8 @@ export interface GeneratedFile {
 /** テンプレートが参照する主要パッケージ・ツールチェーンの既定バージョン定数 */
 export const DEFAULT_VERSIONS = {
   rustVersion: "1.90",
-  toolkitDev: "^1.4.1",
-  toolkitUi: "^1.2.1",
+  toolkitDev: "^1.5.0",
+  toolkitUi: "^1.3.0",
   toolkitVr: "2.2.1",
   bunTypes: "^1.4.5",
   nodeTypes: "^26.6.11",

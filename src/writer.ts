@@ -1,7 +1,8 @@
 /**
  * パストラバーサル防止・既存上書き保護付きの安全なファイル書き出しユーティリティ
  */
-import { lstatSync, readdirSync, realpathSync, type Stats } from "node:fs";
+import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { hasControlChars } from "./escape.ts";
@@ -161,6 +162,95 @@ function runSubprocess(cmd: string[], cwd: string): void {
   }
 }
 
+async function writeSingleScaffoldFile(context: {
+  absTarget: string;
+  realTarget: string;
+  file: GeneratedFile;
+  absFile: string;
+  relSegments: string[];
+}): Promise<void> {
+  const { absTarget, realTarget, file, absFile, relSegments } = context;
+  assertDirectoryPathSafe(
+    absTarget,
+    realTarget,
+    relSegments.slice(0, -1),
+    file.path,
+  );
+
+  const existingFileStat = tryLstat(absFile);
+  if (existingFileStat !== null) {
+    if (existingFileStat.isSymbolicLink()) {
+      throw new Error(
+        `シンボリックリンクへの上書きは許可されていません: ${absFile}`,
+      );
+    }
+    if (existingFileStat.isDirectory()) {
+      throw new Error(
+        `出力先ファイルパスが既存ディレクトリと競合しています: ${absFile}`,
+      );
+    }
+  }
+
+  const parentDir = path.dirname(absFile);
+  const preParentStat = tryLstat(parentDir);
+  if (preParentStat !== null) {
+    if (preParentStat.isSymbolicLink()) {
+      throw new Error(
+        `シンボリックリンク経由の書き込みは許可されていません: ${parentDir}`,
+      );
+    }
+    if (!preParentStat.isDirectory()) {
+      throw new Error(`親パスがディレクトリではありません: ${parentDir}`);
+    }
+    const preRealParent = realpathSync(parentDir);
+    if (!isWithinDirectory(realTarget, preRealParent, true)) {
+      throw new Error(
+        `親ディレクトリが出力先ディレクトリ外へ逸脱しています: "${file.path}"`,
+      );
+    }
+  }
+
+  await mkdir(parentDir, { recursive: true });
+
+  const postParentStat = tryLstat(parentDir);
+  if (
+    postParentStat === null ||
+    postParentStat.isSymbolicLink() ||
+    !postParentStat.isDirectory()
+  ) {
+    throw new Error(`出力先親ディレクトリの検証に失敗しました: ${parentDir}`);
+  }
+  const postRealParent = realpathSync(parentDir);
+  if (!isWithinDirectory(realTarget, postRealParent, true)) {
+    throw new Error(
+      `親ディレクトリが出力先ディレクトリ外へ逸脱しています: "${file.path}"`,
+    );
+  }
+
+  const postFileStat = tryLstat(absFile);
+  if (postFileStat !== null) {
+    if (postFileStat.isSymbolicLink()) {
+      throw new Error(
+        `シンボリックリンクへの上書きは許可されていません: ${absFile}`,
+      );
+    }
+    if (postFileStat.isDirectory()) {
+      throw new Error(
+        `出力先ファイルパスが既存ディレクトリと競合しています: ${absFile}`,
+      );
+    }
+  }
+
+  if (file.content.startsWith(BASE64_PREFIX)) {
+    const bytes = Uint8Array.from(
+      Buffer.from(file.content.slice(BASE64_PREFIX.length).trim(), "base64"),
+    );
+    await Bun.write(absFile, bytes);
+  } else {
+    await Bun.write(absFile, file.content);
+  }
+}
+
 /**
  * 生成済みファイル配列を出力先ディレクトリへ書き出し、必要な初期セットアップを実行する
  */
@@ -221,90 +311,20 @@ export async function writeScaffold(
   const realTarget = realpathSync(absTarget);
 
   for (const { file, absFile, relSegments } of resolvedFiles) {
-    assertDirectoryPathSafe(
+    await writeSingleScaffoldFile({
       absTarget,
       realTarget,
-      relSegments.slice(0, -1),
-      file.path,
-    );
-
-    const existingFileStat = tryLstat(absFile);
-    if (existingFileStat !== null) {
-      if (existingFileStat.isSymbolicLink()) {
-        throw new Error(
-          `シンボリックリンクへの上書きは許可されていません: ${absFile}`,
-        );
-      }
-      if (existingFileStat.isDirectory()) {
-        throw new Error(
-          `出力先ファイルパスが既存ディレクトリと競合しています: ${absFile}`,
-        );
-      }
-    }
-
-    const parentDir = path.dirname(absFile);
-    const preParentStat = tryLstat(parentDir);
-    if (preParentStat !== null) {
-      if (preParentStat.isSymbolicLink()) {
-        throw new Error(
-          `シンボリックリンク経由の書き込みは許可されていません: ${parentDir}`,
-        );
-      }
-      if (!preParentStat.isDirectory()) {
-        throw new Error(`親パスがディレクトリではありません: ${parentDir}`);
-      }
-      const preRealParent = realpathSync(parentDir);
-      if (!isWithinDirectory(realTarget, preRealParent, true)) {
-        throw new Error(
-          `親ディレクトリが出力先ディレクトリ外へ逸脱しています: "${file.path}"`,
-        );
-      }
-    }
-
-    await mkdir(parentDir, { recursive: true });
-
-    const postParentStat = tryLstat(parentDir);
-    if (
-      postParentStat === null ||
-      postParentStat.isSymbolicLink() ||
-      !postParentStat.isDirectory()
-    ) {
-      throw new Error(`出力先親ディレクトリの検証に失敗しました: ${parentDir}`);
-    }
-    const postRealParent = realpathSync(parentDir);
-    if (!isWithinDirectory(realTarget, postRealParent, true)) {
-      throw new Error(
-        `親ディレクトリが出力先ディレクトリ外へ逸脱しています: "${file.path}"`,
-      );
-    }
-
-    const postFileStat = tryLstat(absFile);
-    if (postFileStat !== null) {
-      if (postFileStat.isSymbolicLink()) {
-        throw new Error(
-          `シンボリックリンクへの上書きは許可されていません: ${absFile}`,
-        );
-      }
-      if (postFileStat.isDirectory()) {
-        throw new Error(
-          `出力先ファイルパスが既存ディレクトリと競合しています: ${absFile}`,
-        );
-      }
-    }
-
-    if (file.content.startsWith(BASE64_PREFIX)) {
-      const bytes = Uint8Array.from(
-        Buffer.from(file.content.slice(BASE64_PREFIX.length).trim(), "base64"),
-      );
-      await Bun.write(absFile, bytes);
-    } else {
-      await Bun.write(absFile, file.content);
-    }
+      file,
+      absFile,
+      relSegments,
+    });
   }
 
   if (options.formatFiles) {
-    console.log("[template-bun] bun fmt で生成ファイルを整形しています...");
-    runSubprocess(["bun", "fmt"], realTarget);
+    console.log(
+      "[template-bun] bun fmt --no-script で生成ファイルを整形しています...",
+    );
+    runSubprocess(["bun", "fmt", "--no-script"], realTarget);
   }
 
   if (options.initGit) {

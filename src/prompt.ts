@@ -369,19 +369,28 @@ export function buildDefaultOptions(
   };
 }
 
-/**
- * 日本語の対話型ウィザードを実行し、出力先ディレクトリと確定済み `ScaffoldOptions` を返す
- */
-export async function runInteractiveWizard(
-  initial: ParsedCliArgs,
-): Promise<{ targetDir: string; options: ScaffoldOptions }> {
-  const rl = createInterface({ input: stdin, output: stdout });
-
-  const askValidatedText = async (
+interface PromptHelpers {
+  askValidatedText: (
     label: string,
     defaultValue: string,
     validate: (value: string) => string,
-  ): Promise<string> => {
+  ) => Promise<string>;
+  askBool: (label: string, defaultValue: boolean) => Promise<boolean>;
+  askChoice: <T extends string>(
+    label: string,
+    choices: readonly { value: T; desc: string }[],
+    defaultValue: T,
+  ) => Promise<T>;
+}
+
+function createPromptHelpers(
+  rl: ReturnType<typeof createInterface>,
+): PromptHelpers {
+  const askValidatedText: PromptHelpers["askValidatedText"] = async (
+    label,
+    defaultValue,
+    validate,
+  ) => {
     while (true) {
       const raw = await rl.question(`${label} [${defaultValue}]: `);
       const candidate =
@@ -394,10 +403,7 @@ export async function runInteractiveWizard(
     }
   };
 
-  const askBool = async (
-    label: string,
-    defaultValue: boolean,
-  ): Promise<boolean> => {
+  const askBool: PromptHelpers["askBool"] = async (label, defaultValue) => {
     const hint = defaultValue ? "Y/n" : "y/N";
     const answer = (await rl.question(`${label} [${hint}]: `))
       .trim()
@@ -406,7 +412,7 @@ export async function runInteractiveWizard(
     return answer === "y" || answer === "yes";
   };
 
-  const askChoice = async <T extends string>(
+  const askChoice: PromptHelpers["askChoice"] = async <T extends string>(
     label: string,
     choices: readonly { value: T; desc: string }[],
     defaultValue: T,
@@ -436,27 +442,184 @@ export async function runInteractiveWizard(
     }
   };
 
+  return { askValidatedText, askBool, askChoice };
+}
+
+function validateTargetDirInput(rawDir: string): string {
+  if (hasControlChars(rawDir)) {
+    throw new Error(
+      `出力先ディレクトリ名に制御文字は使用できません: "${rawDir}"`,
+    );
+  }
+  const trimmed = rawDir.trim();
+  if (trimmed.length === 0) {
+    throw new Error("出力先ディレクトリ名に空文字は指定できません");
+  }
+  validateProjectName(path.basename(path.resolve(trimmed)));
+  return trimmed;
+}
+
+async function promptStackOptions(
+  helpers: PromptHelpers,
+  initial: ParsedCliArgs,
+  defaults: ScaffoldOptions,
+): Promise<{
+  projectType: ProjectType;
+  language: ScriptLanguage;
+  jsCheckJs: boolean;
+  framework: FrontendFramework;
+  ui: UiLibrary;
+  webDeploy: WebDeployTarget;
+  tauriIdentifier: string;
+  tauriUpdater: boolean;
+}> {
+  const projectType =
+    initial.overrides.projectType ??
+    (await helpers.askChoice<ProjectType>(
+      "1. プロジェクト種別を選択してください:",
+      [
+        { value: "web", desc: "Web アプリ (Vite + Svelte 5)" },
+        { value: "tauri", desc: "Tauri v2 デスクトップアプリ (Rust + UI)" },
+        { value: "bun-lib", desc: "Bun CLI / ライブラリ" },
+        { value: "rust-crate", desc: "Pure Rust ライブラリクレート" },
+      ],
+      defaults.projectType,
+    ));
+
+  let language: ScriptLanguage = defaults.language;
+  let jsCheckJs = defaults.jsCheckJs;
+  if (projectType !== "rust-crate") {
+    language =
+      initial.overrides.language ??
+      (await helpers.askChoice<ScriptLanguage>(
+        "2. 言語を選択してください:",
+        [
+          { value: "ts", desc: "TypeScript（推奨）" },
+          { value: "js", desc: "JavaScript" },
+        ],
+        defaults.language,
+      ));
+    if (language === "js" && initial.overrides.jsCheckJs === undefined) {
+      jsCheckJs = await helpers.askBool(
+        "JavaScript で JSDoc ベースの型チェック (checkJs) を有効にしますか？",
+        defaults.jsCheckJs,
+      );
+    }
+  }
+
+  let framework: FrontendFramework = defaults.framework;
+  let ui: UiLibrary = defaults.ui;
+  let webDeploy: WebDeployTarget = defaults.webDeploy;
+  let tauriIdentifier = defaults.tauriIdentifier;
+  let tauriUpdater = defaults.tauriUpdater;
+
+  if (projectType === "web" || projectType === "tauri") {
+    framework =
+      initial.overrides.framework ??
+      (await helpers.askChoice<FrontendFramework>(
+        "3. フロントエンド構成を選択してください:",
+        [
+          { value: "svelte-vite", desc: "Svelte 5 + Vite SPA" },
+          { value: "vanilla", desc: "フレームワークなし (Vite のみ)" },
+        ],
+        defaults.framework,
+      ));
+    ui =
+      initial.overrides.ui ??
+      (await helpers.askChoice<UiLibrary>(
+        "4. UI ライブラリを選択してください:",
+        [
+          { value: "beercss", desc: "BeerCSS + Material Dynamic Colors" },
+          { value: "none", desc: "なし（独自 CSS のみ）" },
+        ],
+        defaults.ui,
+      ));
+  }
+  if (projectType === "web") {
+    webDeploy =
+      initial.overrides.webDeploy ??
+      (await helpers.askChoice<WebDeployTarget>(
+        "5. デプロイ・CI 構成を選択してください:",
+        [
+          {
+            value: "cloudflare-pages",
+            desc: "Cloudflare Pages (wrangler.toml + 単一 ci.yml)",
+          },
+          { value: "ci-only", desc: "GitHub Actions CI のみ (ci.yml)" },
+        ],
+        defaults.webDeploy,
+      ));
+  }
+  if (projectType === "tauri") {
+    if (!initial.overrides.tauriIdentifier) {
+      tauriIdentifier = await helpers.askValidatedText(
+        "\nTauri identifier",
+        defaults.tauriIdentifier,
+        validateTauriIdentifier,
+      );
+    }
+    if (initial.overrides.tauriUpdater === undefined) {
+      tauriUpdater = await helpers.askBool(
+        "Tauri Updater（署名付き自動更新）を有効にしますか？",
+        defaults.tauriUpdater,
+      );
+    }
+  }
+  return {
+    projectType,
+    language,
+    jsCheckJs,
+    framework,
+    ui,
+    webDeploy,
+    tauriIdentifier,
+    tauriUpdater,
+  };
+}
+
+function printScaffoldSummary(
+  targetDirInput: string,
+  options: ScaffoldOptions,
+): void {
+  console.log("\n--- 生成内容の確認 ---");
+  console.log(`  出力先      : ${path.resolve(targetDirInput)}`);
+  console.log(`  プロジェクト: ${options.name} (${options.appTitle})`);
+  console.log(`  種別        : ${options.projectType}`);
+  if (options.projectType !== "rust-crate") {
+    console.log(`  言語        : ${options.language}`);
+  }
+  if (options.projectType === "web" || options.projectType === "tauri") {
+    console.log(`  フロント    : ${options.framework} / UI: ${options.ui}`);
+  }
+  if (options.projectType === "web") {
+    console.log(`  デプロイ    : ${options.webDeploy}`);
+  }
+  if (options.projectType === "tauri") {
+    console.log(
+      `  Tauri       : ${options.tauriIdentifier} (Updater: ${options.tauriUpdater ? "ON" : "OFF"})`,
+    );
+  }
+  console.log(`  バージョン  : v${options.version} (${options.license})`);
+  console.log(
+    `  初期処理    : git init=${options.initGit ? "ON" : "OFF"}, bun install=${options.installDeps ? "ON" : "OFF"}`,
+  );
+}
+
+/**
+ * 日本語の対話型ウィザードを実行し、出力先ディレクトリと確定済み `ScaffoldOptions` を返す
+ */
+export async function runInteractiveWizard(
+  initial: ParsedCliArgs,
+): Promise<{ targetDir: string; options: ScaffoldOptions }> {
+  const rl = createInterface({ input: stdin, output: stdout });
+  const helpers = createPromptHelpers(rl);
+
   try {
     console.log("\n=== ANKRED プロジェクト作成ウィザード ===\n");
-
-    const validateTargetDirInput = (rawDir: string): string => {
-      if (hasControlChars(rawDir)) {
-        throw new Error(
-          `出力先ディレクトリ名に制御文字は使用できません: "${rawDir}"`,
-        );
-      }
-      const trimmed = rawDir.trim();
-      if (trimmed.length === 0) {
-        throw new Error("出力先ディレクトリ名に空文字は指定できません");
-      }
-      validateProjectName(path.basename(path.resolve(trimmed)));
-      return trimmed;
-    };
-
     const targetDirInput =
       initial.targetDir !== undefined
         ? validateTargetDirInput(initial.targetDir)
-        : await askValidatedText(
+        : await helpers.askValidatedText(
             "出力先ディレクトリ名",
             "my-app",
             validateTargetDirInput,
@@ -464,142 +627,45 @@ export async function runInteractiveWizard(
     const baseName = validateProjectName(
       path.basename(path.resolve(targetDirInput)),
     );
-
     const defaults = buildDefaultOptions(baseName, initial.overrides);
-
-    const projectType =
-      initial.overrides.projectType ??
-      (await askChoice<ProjectType>(
-        "1. プロジェクト種別を選択してください:",
-        [
-          { value: "web", desc: "Web アプリ (Vite + Svelte 5)" },
-          { value: "tauri", desc: "Tauri v2 デスクトップアプリ (Rust + UI)" },
-          { value: "bun-lib", desc: "Bun CLI / ライブラリ" },
-          { value: "rust-crate", desc: "Pure Rust ライブラリクレート" },
-        ],
-        defaults.projectType,
-      ));
-
-    let language: ScriptLanguage = defaults.language;
-    let jsCheckJs = defaults.jsCheckJs;
-    if (projectType !== "rust-crate") {
-      language =
-        initial.overrides.language ??
-        (await askChoice<ScriptLanguage>(
-          "2. 言語を選択してください:",
-          [
-            { value: "ts", desc: "TypeScript（推奨）" },
-            { value: "js", desc: "JavaScript" },
-          ],
-          defaults.language,
-        ));
-
-      if (language === "js" && initial.overrides.jsCheckJs === undefined) {
-        jsCheckJs = await askBool(
-          "JavaScript で JSDoc ベースの型チェック (checkJs) を有効にしますか？",
-          defaults.jsCheckJs,
-        );
-      }
-    }
-
-    let framework: FrontendFramework = defaults.framework;
-    let ui: UiLibrary = defaults.ui;
-    let webDeploy: WebDeployTarget = defaults.webDeploy;
-    let tauriIdentifier = defaults.tauriIdentifier;
-    let tauriUpdater = defaults.tauriUpdater;
-
-    if (projectType === "web" || projectType === "tauri") {
-      framework =
-        initial.overrides.framework ??
-        (await askChoice<FrontendFramework>(
-          "3. フロントエンド構成を選択してください:",
-          [
-            { value: "svelte-vite", desc: "Svelte 5 + Vite SPA" },
-            { value: "vanilla", desc: "フレームワークなし (Vite のみ)" },
-          ],
-          defaults.framework,
-        ));
-
-      ui =
-        initial.overrides.ui ??
-        (await askChoice<UiLibrary>(
-          "4. UI ライブラリを選択してください:",
-          [
-            { value: "beercss", desc: "BeerCSS + Material Dynamic Colors" },
-            { value: "none", desc: "なし（独自 CSS のみ）" },
-          ],
-          defaults.ui,
-        ));
-    }
-
-    if (projectType === "web") {
-      webDeploy =
-        initial.overrides.webDeploy ??
-        (await askChoice<WebDeployTarget>(
-          "5. デプロイ・CI 構成を選択してください:",
-          [
-            {
-              value: "cloudflare-pages",
-              desc: "Cloudflare Pages (wrangler.toml + 単一 ci.yml)",
-            },
-            { value: "ci-only", desc: "GitHub Actions CI のみ (ci.yml)" },
-          ],
-          defaults.webDeploy,
-        ));
-    }
-
-    if (projectType === "tauri") {
-      if (!initial.overrides.tauriIdentifier) {
-        tauriIdentifier = await askValidatedText(
-          "\nTauri identifier",
-          defaults.tauriIdentifier,
-          validateTauriIdentifier,
-        );
-      }
-      if (initial.overrides.tauriUpdater === undefined) {
-        tauriUpdater = await askBool(
-          "Tauri Updater（署名付き自動更新）を有効にしますか？",
-          defaults.tauriUpdater,
-        );
-      }
-    }
+    const stack = await promptStackOptions(helpers, initial, defaults);
 
     const appTitle =
       initial.overrides.appTitle ??
-      (await askValidatedText(
+      (await helpers.askValidatedText(
         "\nアプリ／プロジェクト表示名",
         defaults.appTitle,
         (value) => validateSingleLineText(value, "appTitle"),
       ));
     const description =
       initial.overrides.description ??
-      (await askValidatedText("説明文", defaults.description, (value) =>
+      (await helpers.askValidatedText("説明文", defaults.description, (value) =>
         validateSingleLineText(value, "description"),
       ));
     const version =
       initial.overrides.version ??
-      (await askValidatedText(
+      (await helpers.askValidatedText(
         "初期バージョン (SemVer)",
         defaults.version,
         validateVersion,
       ));
     const useCommonDocs =
       initial.overrides.useCommonDocs ??
-      (await askBool(
+      (await helpers.askBool(
         "../ankred-handler-one/ の共通規約参照を AGENTS.md に含めますか？",
         defaults.useCommonDocs,
       ));
     const initGit =
       initial.overrides.initGit ??
-      (await askBool(
+      (await helpers.askBool(
         "生成後に git init -b prime を実行しますか？",
         defaults.initGit,
       ));
     const installDeps =
-      projectType === "rust-crate"
+      stack.projectType === "rust-crate"
         ? false
         : (initial.overrides.installDeps ??
-          (await askBool(
+          (await helpers.askBool(
             "生成後に bun install を実行しますか？",
             defaults.installDeps,
           )));
@@ -610,43 +676,14 @@ export async function runInteractiveWizard(
       version,
       license: defaults.license,
       githubOwner: defaults.githubOwner,
-      projectType,
-      language,
-      framework,
-      ui,
-      webDeploy,
-      tauriIdentifier,
-      tauriUpdater,
-      jsCheckJs,
+      ...stack,
       useCommonDocs,
       initGit,
       installDeps,
     });
 
-    console.log("\n--- 生成内容の確認 ---");
-    console.log(`  出力先      : ${path.resolve(targetDirInput)}`);
-    console.log(`  プロジェクト: ${options.name} (${options.appTitle})`);
-    console.log(`  種別        : ${options.projectType}`);
-    if (options.projectType !== "rust-crate") {
-      console.log(`  言語        : ${options.language}`);
-    }
-    if (options.projectType === "web" || options.projectType === "tauri") {
-      console.log(`  フロント    : ${options.framework} / UI: ${options.ui}`);
-    }
-    if (options.projectType === "web") {
-      console.log(`  デプロイ    : ${options.webDeploy}`);
-    }
-    if (options.projectType === "tauri") {
-      console.log(
-        `  Tauri       : ${options.tauriIdentifier} (Updater: ${options.tauriUpdater ? "ON" : "OFF"})`,
-      );
-    }
-    console.log(`  バージョン  : v${options.version} (${options.license})`);
-    console.log(
-      `  初期処理    : git init=${options.initGit ? "ON" : "OFF"}, bun install=${options.installDeps ? "ON" : "OFF"}`,
-    );
-
-    const ok = await askBool("\nこの内容で生成しますか？", true);
+    printScaffoldSummary(targetDirInput, options);
+    const ok = await helpers.askBool("\nこの内容で生成しますか？", true);
     if (!ok) {
       throw new Error("ユーザーにより生成がキャンセルされました。");
     }

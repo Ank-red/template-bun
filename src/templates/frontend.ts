@@ -176,32 +176,18 @@ export async function fetchAppStatus() {
 `;
 }
 
-/**
- * Web アプリおよび Tauri フロントエンド向けのファイル群を生成する
- */
-export function generateFrontendFiles(
+function buildFrontendPackageDeps(
   options: ScaffoldOptions,
-): GeneratedFile[] {
+  enableUpdater: boolean,
+): {
+  dependencies: Record<string, string>;
+  devDependencies: Record<string, string>;
+} {
   const isTs = options.language === "ts";
-  const ext = isTs ? "ts" : "js";
   const isTauri = options.projectType === "tauri";
-  const enableUpdater =
-    isTauri &&
-    options.tauriUpdater &&
-    Boolean(options.tauriUpdaterPubkey?.trim());
   const isSvelte = options.framework === "svelte-vite";
   const useBeerCss = options.ui === "beercss";
   const useTypeCheck = isTs || options.jsCheckJs;
-  const devPort = 5173;
-  const distDir = "dist";
-  const mainClass = useBeerCss ? "responsive" : "app-shell";
-  const isPwa = isPwaProject(options);
-  const viewport = isPwa
-    ? PWA_VIEWPORT
-    : "width=device-width, initial-scale=1.0";
-  const pwaHead = isPwa ? `\n${buildPwaHeadTags(options, "    ")}` : "";
-  const pwaCssImport = (base: string, indent = "") =>
-    isPwa ? `${indent}import "${base}pwa.css";\n` : "";
 
   const dependencies: Record<string, string> = {};
   const devDependencies: Record<string, string> = {
@@ -214,7 +200,6 @@ export function generateFrontendFiles(
     dependencies["material-dynamic-colors"] =
       DEFAULT_VERSIONS.materialDynamicColors;
   }
-
   if (isTauri) {
     dependencies["@tauri-apps/api"] = DEFAULT_VERSIONS.tauriApi;
     dependencies["@tauri-apps/plugin-opener"] =
@@ -227,64 +212,55 @@ export function generateFrontendFiles(
     }
     devDependencies["@tauri-apps/cli"] = DEFAULT_VERSIONS.tauriCli;
   }
-
   if (isSvelte) {
     devDependencies.svelte = DEFAULT_VERSIONS.svelte;
     devDependencies["@sveltejs/vite-plugin-svelte"] =
       DEFAULT_VERSIONS.vitePluginSvelte;
     if (useTypeCheck) {
       devDependencies["svelte-check"] = DEFAULT_VERSIONS.svelteCheck;
+      devDependencies["@tsconfig/svelte"] = DEFAULT_VERSIONS.tsconfigSvelte;
     }
   }
-
-  if (isSvelte && useTypeCheck) {
-    devDependencies["@tsconfig/svelte"] = DEFAULT_VERSIONS.tsconfigSvelte;
-  }
-
   if (useTypeCheck) {
     devDependencies["@types/bun"] = DEFAULT_VERSIONS.bunTypes;
     devDependencies["@types/node"] = DEFAULT_VERSIONS.nodeTypes;
     devDependencies.typescript = DEFAULT_VERSIONS.typescript;
   }
-
   if (
     options.projectType === "web" &&
     options.webDeploy === "cloudflare-pages"
   ) {
     devDependencies.wrangler = DEFAULT_VERSIONS.wrangler;
   }
+  return { dependencies, devDependencies };
+}
 
+function buildFrontendPackageJson(
+  options: ScaffoldOptions,
+  enableUpdater: boolean,
+): Record<string, unknown> {
+  const { dependencies, devDependencies } = buildFrontendPackageDeps(
+    options,
+    enableUpdater,
+  );
   const scripts: Record<string, string> = {
     dev: "bun --bun vite",
     build: "bun --bun vite build",
     preview: "bun --bun vite preview",
+    fmt: "ank-fmt",
+    check: "ank-check",
+    changelog: "ank-changelog",
+    release: "ank-release",
   };
-
-  if (isSvelte && useTypeCheck) {
-    scripts.check = "bun run check:svelte && bun check --no-script && bun fmt";
-    scripts["check:svelte"] =
-      "bun --bun svelte-check --tsconfig ./tsconfig.json";
-  } else if (useTypeCheck) {
-    scripts.check = "bun check --no-script && bun fmt";
-  } else {
-    scripts.check = "bun fmt";
-  }
-
-  scripts.changelog = "ank-changelog";
-  scripts.release = "ank-release";
-
   const toolkitDev: Record<string, unknown> = {
-    release: {
-      changelogFile: "README/CHANGELOG.md",
-    },
+    release: { changelogFile: "README/CHANGELOG.md" },
   };
-  if (isTauri) {
+  if (options.projectType === "tauri") {
     toolkitDev.releaseNotes = {
       intro: `${options.appTitle} のリリースです。`,
     };
   }
-
-  const pkg: Record<string, unknown> = {
+  return {
     name: options.name,
     appTitle: options.appTitle,
     private: true,
@@ -313,71 +289,50 @@ export function generateFrontendFiles(
     ...(Object.keys(dependencies).length > 0 ? { dependencies } : {}),
     devDependencies,
   };
+}
 
-  const files: GeneratedFile[] = [
-    { path: "package.json", content: `${JSON.stringify(pkg, null, 2)}\n` },
-    {
-      path: "public/favicon.svg",
-      content: DEFAULT_FAVICON_SVG,
+function buildFrontendTsconfigFiles(
+  options: ScaffoldOptions,
+  ext: string,
+): GeneratedFile[] {
+  const isSvelte = options.framework === "svelte-vite";
+  const isTauri = options.projectType === "tauri";
+  const useBeerCss = options.ui === "beercss";
+  const tsconfig = {
+    ...(isSvelte ? { extends: "@tsconfig/svelte/tsconfig.json" } : {}),
+    compilerOptions: {
+      target: "ES2023",
+      lib: ["ES2023", "DOM", "DOM.Iterable"],
+      module: "ESNext",
+      moduleResolution: "bundler",
+      types: [...(isSvelte ? ["svelte"] : []), "vite/client", "bun", "node"],
+      allowArbitraryExtensions: true,
+      allowImportingTsExtensions: true,
+      allowJs: true,
+      checkJs: true,
+      erasableSyntaxOnly: true,
+      moduleDetection: "force",
+      noEmit: true,
+      noFallthroughCasesInSwitch: true,
+      noUnusedLocals: true,
+      noUnusedParameters: true,
+      resolveJsonModule: true,
+      skipLibCheck: true,
+      strict: true,
+      verbatimModuleSyntax: true,
     },
-  ];
-
-  if (!useBeerCss) {
-    files.push({ path: "src/app.css", content: MINIMAL_APP_CSS });
-  }
-
-  files.push(...generatePwaFiles(options));
-
-  if (isTauri) {
-    files.push({
-      path: `src/core/tauriCompat.${ext}`,
-      content: buildTauriCompatFile(isTs),
-    });
-  }
-
-  // TypeScript / JavaScript (checkJs) 設定
-  if (useTypeCheck) {
-    const tsconfig = {
-      ...(isSvelte ? { extends: "@tsconfig/svelte/tsconfig.json" } : {}),
-      compilerOptions: {
-        target: "ES2023",
-        lib: ["ES2023", "DOM", "DOM.Iterable"],
-        module: "ESNext",
-        moduleResolution: "bundler",
-        types: [...(isSvelte ? ["svelte"] : []), "vite/client", "bun", "node"],
-        allowArbitraryExtensions: true,
-        allowImportingTsExtensions: true,
-        allowJs: true,
-        checkJs: true,
-        erasableSyntaxOnly: true,
-        moduleDetection: "force",
-        noEmit: true,
-        noFallthroughCasesInSwitch: true,
-        noUnusedLocals: true,
-        noUnusedParameters: true,
-        resolveJsonModule: true,
-        skipLibCheck: true,
-        strict: true,
-        verbatimModuleSyntax: true,
-      },
-      include: [
-        "src/**/*.ts",
-        "src/**/*.js",
-        "src/**/*.d.ts",
-        ...(isSvelte ? ["src/**/*.svelte"] : []),
-        `vite.config.${ext}`,
-      ],
-    };
-    files.push({
-      path: "tsconfig.json",
-      content: `${JSON.stringify(tsconfig, null, 2)}\n`,
-    });
-
-    // グローバル型宣言（TS および JS + checkJs の双方で生成）
-    const svelteRef = isSvelte ? '/// <reference types="svelte" />\n' : "";
-    const beerRef = useBeerCss ? '\nimport type {} from "beercss";\n' : "";
-    const tauriWindowDecl = isTauri
-      ? `\ndeclare global {
+    include: [
+      "src/**/*.ts",
+      "src/**/*.js",
+      "src/**/*.d.ts",
+      ...(isSvelte ? ["src/**/*.svelte"] : []),
+      `vite.config.${ext}`,
+    ],
+  };
+  const svelteRef = isSvelte ? '/// <reference types="svelte" />\n' : "";
+  const beerRef = useBeerCss ? '\nimport type {} from "beercss";\n' : "";
+  const tauriWindowDecl = isTauri
+    ? `\ndeclare global {
   interface Window {
     __TAURI_INTERNALS__?: Record<string, unknown>;
   }
@@ -385,58 +340,29 @@ export function generateFrontendFiles(
 
 export {};
 `
-      : "";
-    const dtsContent = `${svelteRef}/// <reference types="vite/client" />
-/// <reference types="@ankred/toolkit-dev/env" />
-${beerRef}${tauriWindowDecl}`;
-    files.push({
-      path: "src/app.d.ts",
-      content: dtsContent,
-    });
-  }
-
-  // Vite 設定
-  const viteImport = isSvelte
-    ? 'import { svelte } from "@sveltejs/vite-plugin-svelte";'
     : "";
-  const vitePlugins = isSvelte ? "[svelte()]" : "[]";
-  const viteServer = isTauri
-    ? `  clearScreen: false,
-  server: {
-    port: ${devPort},
-    strictPort: true,
-    watch: {
-      ignored: ["**/src-tauri/**"],
+  return [
+    {
+      path: "tsconfig.json",
+      content: `${JSON.stringify(tsconfig, null, 2)}\n`,
     },
-  },`
-    : `  server: {
-    port: ${devPort},
-  },`;
+    {
+      path: "src/app.d.ts",
+      content: `${svelteRef}/// <reference types="vite/client" />
+/// <reference types="@ankred/toolkit-dev/env" />
+${beerRef}${tauriWindowDecl}`,
+    },
+  ];
+}
 
-  const viteConfig = `import { createAppDefines } from "@ankred/toolkit-dev/vite";
-${viteImport ? `${viteImport}\n` : ""}import { defineConfig } from "vite";
-import packageJson from "./package.json" with { type: "json" };
-
-export default defineConfig(() => ({
-  plugins: ${vitePlugins},
-  define: createAppDefines({
-    packageJson,
-    includeChangelog: true,
-    includeReadme: true,
-  }),
-${viteServer}
-}));
-`;
-  files.push({ path: `vite.config.${ext}`, content: viteConfig });
-
-  const escapedTitleHtml = escapeHtml(sanitizeSingleLine(options.appTitle));
+function buildFrontendStateContent(options: ScaffoldOptions): string {
+  const isTs = options.language === "ts";
+  const isSvelte = options.framework === "svelte-vite";
   const escapedTitleJs = escapeJsString(options.appTitle);
   const escapedDescJs = escapeJsString(options.description);
   const escapedVersionJs = escapeJsString(options.version);
-
-  // フロントエンド骨組み
-  const stateContent = isSvelte
-    ? isTs
+  if (isSvelte) {
+    return isTs
       ? `/** アプリ基本状態（裏方ロジック） */
 export class AppState {
   count = $state(0);
@@ -458,9 +384,10 @@ export class AppState {
 }
 
 export const appState = new AppState();
-`
-    : isTs
-      ? `/** アプリ基本状態 */
+`;
+  }
+  return isTs
+    ? `/** アプリ基本状態 */
 export interface AppInfo {
   title: string;
   description: string;
@@ -476,7 +403,7 @@ export function getAppInfo(): AppInfo {
   };
 }
 `
-      : `/**
+    : `/**
  * アプリ基本状態
  * @returns {{ title: string; description: string; version: string }}
  */
@@ -488,28 +415,34 @@ export function getAppInfo() {
   };
 }
 `;
+}
 
-  const buildSveltePageBody = (
-    stateImportPath: string,
-    tauriCompatImportPath: string,
-    viewTransitionImportPath: string,
-  ): string => {
-    const vtImports = isPwa
-      ? `  import { tick } from "svelte";\n  import { runViewTransition } from "${viewTransitionImportPath}";\n`
-      : "";
-    const incrementHandler = isPwa
-      ? `() =>
+function buildSvelteAppComponent(
+  options: ScaffoldOptions,
+  ext: string,
+  mainClass: string,
+): string {
+  const isTs = options.language === "ts";
+  const isTauri = options.projectType === "tauri";
+  const useBeerCss = options.ui === "beercss";
+  const isPwa = isPwaProject(options);
+  const escapedTitleJs = escapeJsString(options.appTitle);
+  const escapedDescJs = escapeJsString(options.description);
+  const vtImports = isPwa
+    ? `  import { tick } from "svelte";\n  import { runViewTransition } from "./core/viewTransition.${ext}";\n`
+    : "";
+  const incrementHandler = isPwa
+    ? `() =>
         runViewTransition(async () => {
           appState.increment();
           await tick();
         })`
-      : "() => appState.increment()";
-    const tauriImports = isTauri
-      ? `  import { fetchAppStatus, isTauriRuntime } from "${tauriCompatImportPath}";\n`
-      : "";
-    const tauriStateDecl = isTauri
-      ? isTs
-        ? `  let runtimeLabel = $state(isTauriRuntime() ? "Tauri Desktop" : "Browser Mock");
+    : "() => appState.increment()";
+  const tauriImports = isTauri
+    ? `  import { fetchAppStatus, isTauriRuntime } from "./core/tauriCompat.${ext}";\n`
+    : "";
+  const tauriStateDecl = isTauri
+    ? `  let runtimeLabel = $state(isTauriRuntime() ? "Tauri Desktop" : "Browser Mock");
   $effect(() => {
     void fetchAppStatus().then((status) => {
       runtimeLabel =
@@ -519,28 +452,14 @@ export function getAppInfo() {
     });
   });
 `
-        : `  let runtimeLabel = $state(isTauriRuntime() ? "Tauri Desktop" : "Browser Mock");
-  $effect(() => {
-    void fetchAppStatus().then((status) => {
-      runtimeLabel =
-        status.runtime === "tauri"
-          ? \`Tauri Desktop (v\${status.version})\`
-          : \`Browser Mock (v\${status.version})\`;
-    });
-  });
-`
-      : "";
+    : "";
+  const tauriBadgeMarkup = isTauri
+    ? `    <p class="runtime-badge">実行環境: {runtimeLabel}</p>\n`
+    : "";
+  const guideSectionClass = useBeerCss ? "border round padding" : "guide-card";
 
-    const tauriBadgeMarkup = isTauri
-      ? `    <p class="runtime-badge">実行環境: {runtimeLabel}</p>\n`
-      : "";
-
-    const guideSectionClass = useBeerCss
-      ? "border round padding"
-      : "guide-card";
-
-    return `<script${isTs ? ' lang="ts"' : ""}>
-${vtImports}${tauriImports}  import { appState } from "${stateImportPath}";
+  return `<script${isTs ? ' lang="ts"' : ""}>
+${vtImports}${tauriImports}  import { appState } from "./states/appState.svelte.${ext}";
 
   const appTitle = ${escapedTitleJs};
   const appDescription = ${escapedDescJs};
@@ -581,65 +500,22 @@ ${tauriBadgeMarkup}  </header>
   </section>
 </main>
 `;
-  };
+}
 
-  if (isSvelte) {
-    const indexHtml = `<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="${viewport}" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />${pwaHead}
-    <title>${escapedTitleHtml}</title>
-  </head>
-  <body>
-    <script type="module" src="/src/main.${ext}"></script>
-  </body>
-</html>
-`;
-    const styleImport = useBeerCss
-      ? 'import "beercss";\nimport "material-dynamic-colors";\n'
-      : 'import "./app.css";\n';
-    const mainEntry = `${styleImport}${pwaCssImport("./")}import { mount } from "svelte";
-import App from "./App.svelte";
-
-// BeerCSS の標準構成に合わせ、ラッパー要素を挟まず body 直下へマウントする
-mount(App, { target: document.body });
-`;
-    const appSvelte = buildSveltePageBody(
-      `./states/appState.svelte.${ext}`,
-      `./core/tauriCompat.${ext}`,
-      `./core/viewTransition.${ext}`,
-    );
-    files.push(
-      { path: "index.html", content: indexHtml },
-      { path: `src/main.${ext}`, content: mainEntry },
-      { path: "src/App.svelte", content: appSvelte },
-      { path: `src/states/appState.svelte.${ext}`, content: stateContent },
-    );
-  } else {
-    const indexHtml = `<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="${viewport}" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />${pwaHead}
-    <title>${escapedTitleHtml}</title>
-  </head>
-  <body>
-    <main id="app" class="${mainClass}"></main>
-    <script type="module" src="/src/main.${ext}"></script>
-  </body>
-</html>
-`;
-    const styleImport = useBeerCss
-      ? 'import "beercss";\nimport "material-dynamic-colors";\n'
-      : 'import "./app.css";\n';
-    const tauriImport = isTauri
-      ? `import { fetchAppStatus, isTauriRuntime } from "./core/tauriCompat.${ext}";\n`
-      : "";
-    const tauriBlock = isTauri
-      ? `  const runtimeBadge = document.createElement("p");
+function buildVanillaMainEntry(
+  options: ScaffoldOptions,
+  ext: string,
+  styleImport: string,
+  pwaCssImport: string,
+): string {
+  const isTauri = options.projectType === "tauri";
+  const useBeerCss = options.ui === "beercss";
+  const isPwa = isPwaProject(options);
+  const tauriImport = isTauri
+    ? `import { fetchAppStatus, isTauriRuntime } from "./core/tauriCompat.${ext}";\n`
+    : "";
+  const tauriBlock = isTauri
+    ? `  const runtimeBadge = document.createElement("p");
   runtimeBadge.className = "runtime-badge";
   runtimeBadge.textContent = isTauriRuntime()
     ? "実行環境: Tauri Desktop"
@@ -652,12 +528,12 @@ mount(App, { target: document.body });
         : \`実行環境: Browser Mock (v\${status.version})\`;
   });
 `
-      : "";
-    const guideClass = useBeerCss ? "border round padding" : "guide-card";
-    const vtImport = isPwa
-      ? `import { runViewTransition } from "./core/viewTransition.${ext}";\n`
-      : "";
-    const mainEntry = `${styleImport}${pwaCssImport("./")}import { getAppInfo } from "./core/app.${ext}";
+    : "";
+  const guideClass = useBeerCss ? "border round padding" : "guide-card";
+  const vtImport = isPwa
+    ? `import { runViewTransition } from "./core/viewTransition.${ext}";\n`
+    : "";
+  return `${styleImport}${pwaCssImport}import { getAppInfo } from "./core/app.${ext}";
 ${tauriImport}${vtImport}
 const root = document.getElementById("app");
 if (root) {
@@ -723,17 +599,138 @@ ${tauriBlock}
   ${isPwa ? "runViewTransition(() => root.replaceChildren(header, guideSection));" : "root.replaceChildren(header, guideSection);"}
 }
 `;
+}
+
+/**
+ * Web アプリおよび Tauri フロントエンド向けのファイル群を生成する
+ */
+export function generateFrontendFiles(
+  options: ScaffoldOptions,
+): GeneratedFile[] {
+  const isTs = options.language === "ts";
+  const ext = isTs ? "ts" : "js";
+  const isTauri = options.projectType === "tauri";
+  const enableUpdater =
+    isTauri &&
+    options.tauriUpdater &&
+    Boolean(options.tauriUpdaterPubkey?.trim());
+  const isSvelte = options.framework === "svelte-vite";
+  const useBeerCss = options.ui === "beercss";
+  const useTypeCheck = isTs || options.jsCheckJs;
+  const devPort = 5173;
+  const distDir = "dist";
+  const mainClass = useBeerCss ? "responsive" : "app-shell";
+  const isPwa = isPwaProject(options);
+  const viewport = isPwa
+    ? PWA_VIEWPORT
+    : "width=device-width, initial-scale=1.0";
+  const pwaHead = isPwa ? `\n${buildPwaHeadTags(options, "    ")}` : "";
+  const pwaCssImport = isPwa ? `import "./pwa.css";\n` : "";
+  const pkg = buildFrontendPackageJson(options, enableUpdater);
+
+  const files: GeneratedFile[] = [
+    { path: "package.json", content: `${JSON.stringify(pkg, null, 2)}\n` },
+    { path: "public/favicon.svg", content: DEFAULT_FAVICON_SVG },
+  ];
+  if (!useBeerCss) {
+    files.push({ path: "src/app.css", content: MINIMAL_APP_CSS });
+  }
+  files.push(...generatePwaFiles(options));
+  if (isTauri) {
+    files.push({
+      path: `src/core/tauriCompat.${ext}`,
+      content: buildTauriCompatFile(isTs),
+    });
+  }
+  if (useTypeCheck) {
+    files.push(...buildFrontendTsconfigFiles(options, ext));
+  }
+
+  const viteImport = isSvelte
+    ? 'import { svelte } from "@sveltejs/vite-plugin-svelte";\n'
+    : "";
+  const vitePlugins = isSvelte ? "[svelte()]" : "[]";
+  const viteServer = isTauri
+    ? `  clearScreen: false,\n  server: {\n    port: ${devPort},\n    strictPort: true,\n    watch: {\n      ignored: ["**/src-tauri/**"],\n    },\n  },`
+    : `  server: {\n    port: ${devPort},\n  },`;
+  const viteConfig = `import { createAppDefines } from "@ankred/toolkit-dev/vite";
+${viteImport}import { defineConfig } from "vite";
+import packageJson from "./package.json" with { type: "json" };
+
+export default defineConfig(() => ({
+  plugins: ${vitePlugins},
+  define: createAppDefines({
+    packageJson,
+    includeChangelog: true,
+    includeReadme: true,
+  }),
+${viteServer}
+}));
+`;
+  files.push({ path: `vite.config.${ext}`, content: viteConfig });
+
+  const escapedTitleHtml = escapeHtml(sanitizeSingleLine(options.appTitle));
+  const styleImport = useBeerCss
+    ? 'import "beercss";\nimport "material-dynamic-colors";\n'
+    : 'import "./app.css";\n';
+  const stateContent = buildFrontendStateContent(options);
+
+  if (isSvelte) {
+    const indexHtml = `<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="${viewport}" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />${pwaHead}
+    <title>${escapedTitleHtml}</title>
+  </head>
+  <body>
+    <script type="module" src="/src/main.${ext}"></script>
+  </body>
+</html>
+`;
+    const mainEntry = `${styleImport}${pwaCssImport}import { mount } from "svelte";
+import App from "./App.svelte";
+
+// BeerCSS の標準構成に合わせ、ラッパー要素を挟まず body 直下へマウントする
+mount(App, { target: document.body });
+`;
     files.push(
       { path: "index.html", content: indexHtml },
       { path: `src/main.${ext}`, content: mainEntry },
+      {
+        path: "src/App.svelte",
+        content: buildSvelteAppComponent(options, ext, mainClass),
+      },
+      { path: `src/states/appState.svelte.${ext}`, content: stateContent },
+    );
+  } else {
+    const indexHtml = `<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="${viewport}" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />${pwaHead}
+    <title>${escapedTitleHtml}</title>
+  </head>
+  <body>
+    <main id="app" class="${mainClass}"></main>
+    <script type="module" src="/src/main.${ext}"></script>
+  </body>
+</html>
+`;
+    files.push(
+      { path: "index.html", content: indexHtml },
+      {
+        path: `src/main.${ext}`,
+        content: buildVanillaMainEntry(options, ext, styleImport, pwaCssImport),
+      },
       { path: `src/core/app.${ext}`, content: stateContent },
     );
   }
 
-  // Web プロジェクトの単一 CI・リリース・配備ワークフロー（ci.yml に集約）
   if (options.projectType === "web") {
     files.push(...generateWebCiFiles(options, distDir));
   }
-
   return files;
 }

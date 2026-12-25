@@ -6,82 +6,10 @@ import {
   escapeTomlString,
   sanitizeSingleLine,
 } from "../escape.ts";
-import {
-  DEFAULT_VERSIONS,
-  type GeneratedFile,
-  type ScaffoldOptions,
-  toRustCrateIdent,
-} from "../types.ts";
+import { DEFAULT_VERSIONS, toRustCrateIdent } from "../types.ts";
+import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
-/**
- * Pure Rust ライブラリクレート向けのファイル群を生成する
- */
-export function generateRustCrateFiles(
-  options: ScaffoldOptions,
-): GeneratedFile[] {
-  const crateIdent = toRustCrateIdent(options.name);
-  const isUnlicensed = options.license === "UNLICENSED";
-
-  const licenseSection = isUnlicensed
-    ? `publish = false
-license-file = "LICENSE"`
-    : `license = "${escapeTomlString(options.license)}"`;
-
-  const cargoToml = `[package]
-name = "${escapeTomlString(options.name)}"
-version = "${escapeTomlString(options.version)}"
-edition = "2024"
-rust-version = "${DEFAULT_VERSIONS.rustVersion}"
-authors = ["ANKRED"]
-${licenseSection}
-repository = "https://github.com/${escapeTomlString(options.githubOwner)}/${escapeTomlString(options.name)}"
-description = "${escapeTomlString(options.description)}"
-
-[dependencies]
-thiserror = "2"
-`;
-
-  const safeDocLine = sanitizeSingleLine(
-    `${options.appTitle} — ${options.description}`,
-  );
-  const escapedIdentRust = escapeRustString(crateIdent);
-
-  const libRs = `//! ${safeDocLine}
-
-use thiserror::Error;
-
-/// クレート共通エラー型
-#[derive(Debug, Error)]
-pub enum CrateError {
-    /// 入力値が空だった場合のエラー
-    #[error("入力値が空です")]
-    EmptyInput,
-}
-
-/// 対象名から挨拶メッセージを生成する
-pub fn format_greeting(target: &str) -> Result<String, CrateError> {
-    let trimmed = target.trim();
-    if trimmed.is_empty() {
-        return Err(CrateError::EmptyInput);
-    }
-    Ok(format!("Hello, {trimmed}!"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn greeting_handles_valid_and_empty_input() {
-        assert_eq!(
-            format_greeting("${escapedIdentRust}").expect("valid greeting"),
-            "Hello, ${escapedIdentRust}!"
-        );
-        assert!(matches!(format_greeting("   "), Err(CrateError::EmptyInput)));
-    }
-}
-`;
-
+function buildRustCrateCiYml(isUnlicensed: boolean): string {
   const releasePermissions = isUnlicensed
     ? `      contents: write`
     : `      contents: write
@@ -113,7 +41,7 @@ mod tests {
           CARGO_REGISTRY_TOKEN: \${{ steps.auth.outputs.token }}
         run: bunx @ankred/toolkit-dev@latest ci-release --publish-crates-only`;
 
-  const ciYml = `name: CI & リリース
+  return `name: CI & リリース
 
 on:
   push:
@@ -203,6 +131,76 @@ ${releasePermissions}
 
 ${releaseSteps}
 `;
+}
+
+/**
+ * Pure Rust ライブラリクレート向けのファイル群を生成する
+ */
+export function generateRustCrateFiles(
+  options: ScaffoldOptions,
+): GeneratedFile[] {
+  const crateIdent = toRustCrateIdent(options.name);
+  const isUnlicensed = options.license === "UNLICENSED";
+
+  const licenseSection = isUnlicensed
+    ? `publish = false
+license-file = "LICENSE"`
+    : `license = "${escapeTomlString(options.license)}"`;
+
+  const cargoToml = `[package]
+name = "${escapeTomlString(options.name)}"
+version = "${escapeTomlString(options.version)}"
+edition = "2024"
+rust-version = "${DEFAULT_VERSIONS.rustVersion}"
+authors = ["ANKRED"]
+${licenseSection}
+repository = "https://github.com/${escapeTomlString(options.githubOwner)}/${escapeTomlString(options.name)}"
+description = "${escapeTomlString(options.description)}"
+
+[dependencies]
+thiserror = "2"
+`;
+
+  const safeDocLine = sanitizeSingleLine(
+    `${options.appTitle} — ${options.description}`,
+  );
+  const escapedIdentRust = escapeRustString(crateIdent);
+
+  const libRs = `//! ${safeDocLine}
+
+use thiserror::Error;
+
+/// クレート共通エラー型
+#[derive(Debug, Error)]
+pub enum CrateError {
+    /// 入力値が空だった場合のエラー
+    #[error("入力値が空です")]
+    EmptyInput,
+}
+
+/// 対象名から挨拶メッセージを生成する
+pub fn format_greeting(target: &str) -> Result<String, CrateError> {
+    let trimmed = target.trim();
+    if trimmed.is_empty() {
+        return Err(CrateError::EmptyInput);
+    }
+    Ok(format!("Hello, {trimmed}!"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn greeting_handles_valid_and_empty_input() {
+        assert_eq!(
+            format_greeting("${escapedIdentRust}").expect("valid greeting"),
+            "Hello, ${escapedIdentRust}!"
+        );
+        assert!(matches!(format_greeting("   "), Err(CrateError::EmptyInput)));
+    }
+}
+`;
 
   const toolkitDevConfig = `${JSON.stringify(
     {
@@ -221,6 +219,9 @@ ${releaseSteps}
     { path: "Cargo.toml", content: cargoToml },
     { path: "src/lib.rs", content: libRs },
     { path: "toolkit-dev.config.json", content: toolkitDevConfig },
-    { path: ".github/workflows/ci.yml", content: ciYml },
+    {
+      path: ".github/workflows/ci.yml",
+      content: buildRustCrateCiYml(isUnlicensed),
+    },
   ];
 }

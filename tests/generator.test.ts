@@ -13,7 +13,8 @@ import { generateScaffoldFiles } from "../src/generator.ts";
 import { buildDefaultOptions } from "../src/prompt.ts";
 import { PROPRIETARY_LICENSE_TEXT } from "../src/templates/docs.ts";
 import { DEFAULT_TAURI_CSP } from "../src/templates/tauri.ts";
-import { DEFAULT_VERSIONS, type GeneratedFile } from "../src/types.ts";
+import { DEFAULT_VERSIONS } from "../src/types.ts";
+import type { GeneratedFile } from "../src/types.ts";
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -149,16 +150,14 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       x: "https://x.com/_ankred",
       misskey: "https://misskey.io/@Ankred",
     });
-    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.4.1");
+    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.5.0");
     expect(pkg.devDependencies["@typescript/native"]).toBeUndefined();
     expect(pkg.scripts.dev).toBe("bun --bun vite");
     expect(pkg.scripts.build).toBe("bun --bun vite build");
     expect(pkg.scripts.preview).toBe("bun --bun vite preview");
-    expect(pkg.scripts["check:svelte"]).toBe(
-      "bun --bun svelte-check --tsconfig ./tsconfig.json",
-    );
-    expect(pkg.scripts["check:svelte"]).not.toContain("--tsgo");
-    expect(pkg.scripts.check).toContain("bun fmt");
+    expect(pkg.scripts["check:svelte"]).toBeUndefined();
+    expect(pkg.scripts.fmt).toBe("ank-fmt");
+    expect(pkg.scripts.check).toBe("ank-check");
     expect(pkg.scripts.update).toBeUndefined();
     expect(pkg.scripts.release).toBe("ank-release");
     expect(pkg.scripts["release:pre"]).toBeUndefined();
@@ -232,9 +231,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       scripts: Record<string, string>;
     };
     expect(pkg.scripts.dev).toBe("bun --bun vite");
-    expect(pkg.scripts["check:svelte"]).toBe(
-      "bun --bun svelte-check --tsconfig ./tsconfig.json",
-    );
+    expect(pkg.scripts["check:svelte"]).toBeUndefined();
+    expect(pkg.scripts.fmt).toBe("ank-fmt");
+    expect(pkg.scripts.check).toBe("ank-check");
 
     const wranglerToml = getFile(files, "wrangler.toml");
     expect(wranglerToml).toContain('pages_build_output_dir = "./dist"');
@@ -347,7 +346,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const pkg = JSON.parse(getFile(jsNoCheckFiles, "package.json")) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts.check).toBe("bun fmt");
+    expect(pkg.scripts.fmt).toBe("ank-fmt");
+    expect(pkg.scripts.check).toBe("ank-check");
   });
 
   test("web + svelte-vite + js (checkJs 有効) で @tsconfig/svelte と src/app.d.ts が生成される", () => {
@@ -923,8 +923,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(selfPkg.bin["create-ankred"]).toBe("cli.ts");
     expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toMatch(/^\^1\./);
     expect(selfPkg.scripts.release).toBe("ank-release");
-    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.4.1");
-    expect(DEFAULT_VERSIONS.toolkitUi).toBe("^1.2.1");
+    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.5.0");
+    expect(DEFAULT_VERSIONS.toolkitUi).toBe("^1.3.0");
     expect(DEFAULT_VERSIONS.toolkitVr).toBe("2.2.1");
 
     const selfGitignore = await Bun.file(
@@ -1057,7 +1057,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         expect(pkg.scripts["release:minor"]).toBeUndefined();
         expect(pkg.scripts["release:major"]).toBeUndefined();
         expect(pkg.scripts["release:r"]).toBeUndefined();
-        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.4.1");
+        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.5.0");
       }
       if (projectType === "web" || projectType === "tauri") {
         expect(agentsMd).toContain("chrome-devtools");
