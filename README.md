@@ -40,8 +40,8 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 
 ### すべての種別に共通して生成されるもの
 
-- `AGENTS.md`（エージェント共通の作業規約・検証ゲート・5 種のコミット規約）
-- `README.md`（末尾にスローガン `"Creative be FREE"`）・`README/DEVELOPMENT.md`・`README/CODING_STANDARDS.md`
+- `AGENTS.md`（リポジトリ概要・固有制約・検証コマンド・共通規約参照）
+- `README.md`（末尾にスローガン `"Creative be FREE"`）・`README/img/overview.svg`
 - `@ankred/toolkit-dev` は SemVer 範囲（`^1.2.0`）を参照します。AI コンテキストの出力は `ankred-handler-one` から一元的に行うため、個別の `context` スクリプトや `toolkitDev.context` 設定は生成しません。
 - 書き出し後に `bun fmt` で整形するため、生成直後のプロジェクトはそのまま `bun run check` を通過します。
 - Svelte + Vite 構成では、ルート直下の `index.html` から `document.body` 直下へアプリをマウントします（ラッパー要素なし）。
@@ -81,11 +81,9 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 
 ## 開発者向けドキュメント
 
-開発コマンド・ディレクトリ構成・リリース手順・規約については以下を参照してください：
+開発コマンド・ディレクトリ構成・固有制約・運用ルールについては以下を参照してください：
 
-- [開発ガイド](./README/DEVELOPMENT.md)
-- [固有コーディング規約](./README/CODING_STANDARDS.md)
-- [エージェント運用ルール](./AGENTS.md)
+- [開発規約・運用ルール](./AGENTS.md)
 - [更新履歴](./README/CHANGELOG.md)
 
 ---
