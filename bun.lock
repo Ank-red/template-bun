@@ -5,14 +5,14 @@
     "": {
       "name": "@ankred/template-bun",
       "devDependencies": {
-        "@ankred/toolkit-dev": "^1.3.0",
+        "@ankred/toolkit-dev": "^1.4.1",
         "@types/bun": "^1.5.0",
         "knip": "^6.58.0",
       },
     },
   },
   "packages": {
-    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@1.3.0", "", { "bin": { "ank-dev": "cli.ts", "ank-context": "src/context.ts", "ank-release": "src/release.ts", "toolkit-dev": "cli.ts", "ank-changelog": "src/changelog.ts", "ank-ci-release": "src/ciRelease.ts", "ank-architecture": "src/architecture.ts", "ank-release-notes": "src/releaseNotes.ts" } }, "sha512-vM+HP6espkOOMLdlZ2n2WcWQ6GTJLLA8+cvpAjvCY5jb4OVhi8hta24q8TYwkZucZ/HNMcyRpuP58TQlaFGipQ=="],
+    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@1.4.1", "", { "bin": { "ank-dev": "cli.ts", "ank-verify": "src/verify.ts", "ank-context": "src/context.ts", "ank-release": "src/release.ts", "toolkit-dev": "cli.ts", "ank-changelog": "src/changelog.ts", "ank-ci-release": "src/ciRelease.ts", "ank-architecture": "src/architecture.ts", "ank-release-notes": "src/releaseNotes.ts" } }, "sha512-NZnWtR6AM1bHIY76k8FGE28Ecm3PbDM5Fhfcdq+tBWVB/nfNvn4YxMOprN+yKddtBCWXiGwkoA47hGNXzqJsKw=="],
 
     "@emnapi/core": ["@emnapi/core@2.0.0-beta.3", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg=="],
 

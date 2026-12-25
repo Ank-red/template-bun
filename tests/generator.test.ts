@@ -149,7 +149,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       x: "https://x.com/_ankred",
       misskey: "https://misskey.io/@Ankred",
     });
-    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.2.0");
+    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.4.1");
     expect(pkg.devDependencies["@typescript/native"]).toBeUndefined();
     expect(pkg.scripts.dev).toBe("bun --bun vite");
     expect(pkg.scripts.build).toBe("bun --bun vite build");
@@ -923,9 +923,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(selfPkg.bin["create-ankred"]).toBe("cli.ts");
     expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toMatch(/^\^1\./);
     expect(selfPkg.scripts.release).toBe("ank-release");
-    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.2.0");
-    expect(DEFAULT_VERSIONS.toolkitUi).toBe("^1.0.0");
-    expect(DEFAULT_VERSIONS.toolkitVr).toBe("1.0");
+    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.4.1");
+    expect(DEFAULT_VERSIONS.toolkitUi).toBe("^1.2.1");
+    expect(DEFAULT_VERSIONS.toolkitVr).toBe("2.2.1");
 
     const selfGitignore = await Bun.file(
       new URL("../.gitignore", import.meta.url),
@@ -1057,7 +1057,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         expect(pkg.scripts["release:minor"]).toBeUndefined();
         expect(pkg.scripts["release:major"]).toBeUndefined();
         expect(pkg.scripts["release:r"]).toBeUndefined();
-        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.2.0");
+        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.4.1");
       }
       if (projectType === "web" || projectType === "tauri") {
         expect(agentsMd).toContain("chrome-devtools");
