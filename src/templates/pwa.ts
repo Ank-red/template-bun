@@ -6,7 +6,7 @@ import { generateDefaultPwaImages, PWA_IMAGE_SIZES } from "../tauriIcons.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
 /** PWA の背景色・テーマ色（既定アイコンの地色） */
-export const PWA_THEME_COLOR = "#111318";
+const PWA_THEME_COLOR = "#111318";
 
 /**
  * Web / PWA 標準 4 点セットの対象（Web アプリのみ）かを判定する
@@ -25,7 +25,7 @@ export function staticDir(_options?: ScaffoldOptions): string {
 /**
  * Web App Manifest（`display_override`・`description`・wide / narrow スクリーンショット付き）を生成する
  */
-export function buildWebManifest(options: ScaffoldOptions): string {
+function buildWebManifest(options: ScaffoldOptions): string {
   const title = sanitizeSingleLine(options.appTitle);
   const { wide, narrow, icon192, icon512 } = PWA_IMAGE_SIZES;
   const manifest = {
@@ -100,7 +100,7 @@ export const PWA_VIEWPORT =
  *
  * `--app-gutter` は独自 CSS 構成で外側の余白を足すための変数（BeerCSS 構成では 0）。
  */
-export const PWA_CSS = `/* Web / PWA 標準: セーフエリア・ウィンドウ コントロール オーバーレイ・View Transitions */
+const PWA_CSS = `/* Web / PWA 標準: セーフエリア・ウィンドウ コントロール オーバーレイ・View Transitions */
 :root {
   --app-inset-top: max(
     env(safe-area-inset-top, 0px),
@@ -134,7 +134,7 @@ body {
 /**
  * View Transitions の安全な呼び出しヘルパー（非対応環境・動きを減らす設定では即時反映）
  */
-export function buildViewTransitionHelper(isTs: boolean): string {
+function buildViewTransitionHelper(isTs: boolean): string {
   if (isTs) {
     return `/**
  * 画面の更新を View Transitions 付きで実行する
@@ -182,7 +182,7 @@ export function runViewTransition(update) {
 }
 
 /** Cloudflare Pages 向けの既定セキュリティヘッダー */
-export const CLOUDFLARE_HEADERS = `/*
+const CLOUDFLARE_HEADERS = `/*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

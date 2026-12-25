@@ -23,7 +23,7 @@ import { DEFAULT_FAVICON_SVG } from "./frontend.ts";
  * 実行ファイル名・アイコン名は英字の `mainBinaryName`（プロジェクト名）に固定し、
  * メニューに表示する名前と説明だけを表示名（日本語可）で記載する。
  */
-export function buildLinuxDesktopEntry(options: ScaffoldOptions): string {
+function buildLinuxDesktopEntry(options: ScaffoldOptions): string {
   const clean = (value: string) =>
     sanitizeSingleLine(value).replace(/\\/g, "\\\\");
   return `[Desktop Entry]
