@@ -467,6 +467,7 @@ export interface AppInfo {
   version: string;
 }
 
+/** アプリの基本メタ情報を返す */
 export function getAppInfo(): AppInfo {
   return {
     title: ${escapedTitleJs},
