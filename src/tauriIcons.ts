@@ -47,15 +47,18 @@ function makePngChunk(type: string, data: Uint8Array): Buffer {
 }
 
 function isInsideRoundedRect(
-  x: number,
-  y: number,
-  left: number,
-  top: number,
-  right: number,
-  bottom: number,
-  radius: number,
+  px: number,
+  py: number,
+  bounds: {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    radius: number;
+  },
 ): boolean {
-  if (x < left || x > right || y < top || y > bottom) {
+  const { left, top, right, bottom, radius } = bounds;
+  if (px < left || px > right || py < top || py > bottom) {
     return false;
   }
   const innerLeft = left + radius;
@@ -63,13 +66,13 @@ function isInsideRoundedRect(
   const innerTop = top + radius;
   const innerBottom = bottom - radius;
 
-  if (x >= innerLeft && x <= innerRight) return true;
-  if (y >= innerTop && y <= innerBottom) return true;
+  if (px >= innerLeft && px <= innerRight) return true;
+  if (py >= innerTop && py <= innerBottom) return true;
 
-  const cx = x < innerLeft ? innerLeft : innerRight;
-  const cy = y < innerTop ? innerTop : innerBottom;
-  const dx = x - cx;
-  const dy = y - cy;
+  const cx = px < innerLeft ? innerLeft : innerRight;
+  const cy = py < innerTop ? innerTop : innerBottom;
+  const dx = px - cx;
+  const dy = py - cy;
   return dx * dx + dy * dy <= radius * radius;
 }
 
@@ -86,28 +89,24 @@ function renderDefaultIconRgba(size: number): Uint8Array {
       const py = y + 0.5;
       const offset = (y * size + x) * 4;
 
-      const inOuter = isInsideRoundedRect(
-        px,
-        py,
-        margin,
-        margin,
-        size - margin,
-        size - margin,
+      const inOuter = isInsideRoundedRect(px, py, {
+        left: margin,
+        top: margin,
+        right: size - margin,
+        bottom: size - margin,
         radius,
-      );
+      });
       if (!inOuter) {
         continue;
       }
 
-      const inInner = isInsideRoundedRect(
-        px,
-        py,
-        margin + border,
-        margin + border,
-        size - margin - border,
-        size - margin - border,
-        Math.max(1, radius - border),
-      );
+      const inInner = isInsideRoundedRect(px, py, {
+        left: margin + border,
+        top: margin + border,
+        right: size - margin - border,
+        bottom: size - margin - border,
+        radius: Math.max(1, radius - border),
+      });
 
       // 中央ダイヤモンドモチーフ（ANKRED アクセント）
       const nx = Math.abs(px - half) / (size * 0.28);

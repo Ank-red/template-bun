@@ -1,55 +1,42 @@
 # AGENTS.md — ANKRED Template Bun (`@ankred/template-bun`)
 
-## 1. 共通規約の参照（作業開始前に必読）
+## 1. 共通規約の参照
 
-本リポジトリでは、ワークスペース先頭の共通フォルダ `ankred-handler-one`（並列パス `../ankred-handler-one/`）の以下ルールを適用する。
-※個別ルールと競合する場合は、本ファイルおよび本リポジトリ内の仕様書を優先する。
+作業開始前に以下の共通規約を確認すること（ローカル並列配置時のみ参照。単体配置時は本ファイルに従う）。
 
-- 行動・運用ルール: `../ankred-handler-one/COMMON_AGENTS.md`（ローカル並列配置時のみ参照）
-- 共通コーディング規約: `../ankred-handler-one/standards/common.md`（ローカル並列配置時のみ参照）
-- 適用スタック規約:
-  - `../ankred-handler-one/standards/stack-bun-lib.md`（ローカル並列配置時のみ参照）
+- `../ankred-handler-one/README/agents.md`（ローカル並列配置時のみ参照）
+- `../ankred-handler-one/README/common.md`（ローカル並列配置時のみ参照）
 
-※横断的な仕様変更・共通化が必要な場合は、本リポジトリ内で完結させずに報告・相談すること。単体リポジトリのみを開いており `../ankred-handler-one/` が存在しない場合は、本ファイルと [`README/CODING_STANDARDS.md`](./README/CODING_STANDARDS.md) に従って作業すること。
+横断的な仕様変更・共通化が必要な場合は、独断で範囲を広げず開発者へ報告すること。
 
-## 2. ブランチ・PR 運用原則
+## 2. プロジェクト概要・構成
 
-- **`develop` 統合と完成後 `develop` → `prime` PR**: `prime` ブランチへの直接コミット／直接 push を禁止する。日常の開発・修正は作業ブランチ（例: `add/*`, `change/*`, `fix/*`, `remove/*`, `dev/*`）から `develop` ブランチへ集約し、全検証ゲート通過後に `origin/develop` へ push する。完成後に司令の指示を受けて `gh pr create --base prime --head develop` により `develop` → `prime` の Pull Request を発行する。
-- **リリース処理と CI 一元化**: プレリリース・安定版を問わず、バージョンバンプ・リリース処理はすべて司令（人間）が実施する。検証・リリース・公開は単一の `.github/workflows/ci.yml` と `ank-dev ci-release` に集約する。
+**ANKRED Template Bun (`@ankred/template-bun`)** は、ANKRED の新規プロジェクト（Web / Tauri v2 / Bun CLI・ライブラリ / Pure Rust クレート）を対話型ウィザードまたは CLI フラグで生成するスキャフォールドテンプレート（Public / `GPL-3.0-only`）。
 
-## 3. プロジェクト概要・固有ドキュメント
+| パス                       | 役割                                                                                              |
+| :------------------------- | :------------------------------------------------------------------------------------------------ |
+| `cli.ts`                   | 対話型ウィザードおよび非対話フラグ実行の CLI エントリーポイント（`ank-create` / `create-ankred`） |
+| `index.ts`                 | ライブラリ利用向けの一括再エクスポート窓口                                                        |
+| `src/types.ts`             | オプション型（`ScaffoldOptions`）・既定バージョン定数（`DEFAULT_VERSIONS`）・命名検証             |
+| `src/escape.ts`            | フォーマット別文字列エスケープ（TOML / YAML / HTML / JS / Rust / 単一行正規化）                   |
+| `src/tauriIcons.ts`        | Tauri v2 既定アイコン 6 種および PWA 仮画像の純粋バイナリ生成（`base64:` 形式）                   |
+| `src/prompt.ts`            | CLI 引数パーサー・入力バリデーション・日本語対話ウィザード                                        |
+| `src/generator.ts`         | `GeneratedFile[]` を副作用なしで組み立てる純粋オーケストレータ                                    |
+| `src/writer.ts`            | 境界検証・シンボリックリンク拒否付き書き出し・`bun fmt`・`git init -b prime`・`bun install`       |
+| `src/templates/*.ts`       | ドキュメント・Web / Tauri・PWA・配布サイト・Bun Lib・Rust Crate 生成テンプレート                  |
+| `tests/*.test.ts`          | 全マトリクス生成・エスケープ・バイナリヘッダ・実書き出し検証テスト                                |
+| `.github/workflows/ci.yml` | 検証・リリースを一元化する単一ワークフロー（`ank-dev ci-release`）                                |
 
-**ANKRED Template Bun (`@ankred/template-bun`)** は、ANKRED の新規プロジェクト（Web / Tauri v2 / Bun CLI・ライブラリ / Pure Rust）を対話型ウィザードまたは CLI フラグで生成するテンプレートジェネレータ。
+## 3. リポジトリ固有の境界制約
 
-- 使い方・オプションリファレンス: [`README.md`](./README.md)
-- 開発手順・ビルド・リリース運用: [`README/DEVELOPMENT.md`](./README/DEVELOPMENT.md)
-- 固有コーディング規約: [`README/CODING_STANDARDS.md`](./README/CODING_STANDARDS.md)
+- **外部ランタイム依存ゼロ**: `dependencies` に外部パッケージを追加せず、Bun・Node 標準モジュールのみで実装する。
+- **純粋生成と副作用の分離**: `src/generator.ts`・`src/escape.ts`・`src/tauriIcons.ts`・`src/templates/*.ts` はファイルシステムへ直接書き込まず、`GeneratedFile[]` のみを返す。テキストは LF 改行＋末尾改行で正規化し、`base64:` バイナリペイロードは末尾改行を付けず保持する。
+- **全入力エスケープと最小構成出力**: ユーザー由来値は必ず `src/escape.ts` でフォーマット別に安全化し、DOM 構築でも `innerHTML` を使用しない。選択されなかった機能（不要な `src-tauri/`・TS 依存・`pubkey` 未設定時の Updater 依存等）は出力せず、Tauri 構成は既定アイコン同梱で生成直後からビルド・検証が通る状態を保つ。
+- **既定バージョン一元管理と共通規約同期**: テンプレートが参照する `@ankred/toolkit-dev` や主要パッケージのバージョンは `src/types.ts` の定数へ集約する。生成される `AGENTS.md`・`README.md`・`package.json`・`.github/workflows/ci.yml` は最新の共通規約（`../ankred-handler-one/README/*.md`）および `@ankred/toolkit-dev` の仕様に合わせる。
 
-## 4. リポジトリ固有の境界制約
+## 4. 検証コマンド
 
-- **外部ランタイム依存ゼロの維持**: `dependencies` に外部パッケージを追加せず、Bun・Node 標準モジュールのみで実装する。
-- **必要な構成のみ生成**: 選択したプロジェクト種別・言語・フレームワークに応じて必要なスクリプトと設定ファイルだけを生成し、不要なボイラープレートを混ぜない。
-- **出力の安全性とビルド即時成立**: すべてのユーザー入力は `src/escape.ts` でフォーマット別にエスケープし、Tauri 構成は `src/tauriIcons.ts` による有効アイコン自動生成を含め生成直後からビルド・検証が通る状態を保つ。
-- **共通規約との同期**: 生成される `AGENTS.md` / `README.md` / `README/DEVELOPMENT.md` / `README/CODING_STANDARDS.md` / `package.json` / `.github/workflows/` は、常に `../ankred-handler-one/standards/` の最新方針および `@ankred/toolkit-dev` の仕様に合わせる。
+コード変更後は、完了報告前に以下がエラー・警告ゼロで通過することを確認する：
 
-## 5. 検証ゲート（完了報告前に必須実行）
-
-コードを変更したら、完了報告前に以下がエラー・警告ゼロで通過することを確認する：
-
-- 型・フォーマットチェック: `bun run check`
-- ユニットテスト（生成マトリクス・エスケープ・バイナリ検証）: `bun test`
-
-## 6. コミット規約
-
-コミットメッセージの先頭には次の 5 種の接頭辞のみを使用する（`README/CHANGELOG.md`・リリースノートの自動分類に使われる）。
-
-| 接頭辞    | 用途                                                                                       | 履歴・リリースノート |
-| :-------- | :----------------------------------------------------------------------------------------- | :------------------- |
-| `Add:`    | 機能・テンプレート・オプションの追加                                                       | 掲載する             |
-| `Change:` | 既存の仕様・出力・挙動の変更                                                               | 掲載する             |
-| `Fix:`    | 不具合の修正                                                                               | 掲載する             |
-| `Remove:` | 機能・設定・互換レイヤーの削除                                                             | 掲載する             |
-| `Dev:`    | 利用者から見た挙動が変わらない変更（テスト・リファクタ・ドキュメント・CI・バージョン更新） | 掲載しない           |
-
-- `Add:` / `Change:` / `Fix:` / `Remove:` の 1 行目には関数名・ファイル名・技術用語を書かず、使う人から見た変化を平易な日本語で書く。技術的な詳細は PR 本文に記載する。
-- `Dev:` も後から `git log` で意図が分かる平易な日本語で書く。
+- 型・未使用コード・フォーマットチェック: `bun run check`
+- ユニットテスト: `bun test`

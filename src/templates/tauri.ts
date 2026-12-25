@@ -8,12 +8,8 @@ import {
   sanitizeSingleLine,
 } from "../escape.ts";
 import { generateDefaultTauriIcons } from "../tauriIcons.ts";
-import {
-  DEFAULT_VERSIONS,
-  type GeneratedFile,
-  type ScaffoldOptions,
-  toRustCrateIdent,
-} from "../types.ts";
+import { DEFAULT_VERSIONS, toRustCrateIdent } from "../types.ts";
+import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 import { generateDownloadSiteFiles, hasDownloadSite } from "./downloadSite.ts";
 import { DEFAULT_FAVICON_SVG } from "./frontend.ts";
 
@@ -23,7 +19,7 @@ import { DEFAULT_FAVICON_SVG } from "./frontend.ts";
  * 実行ファイル名・アイコン名は英字の `mainBinaryName`（プロジェクト名）に固定し、
  * メニューに表示する名前と説明だけを表示名（日本語可）で記載する。
  */
-export function buildLinuxDesktopEntry(options: ScaffoldOptions): string {
+function buildLinuxDesktopEntry(options: ScaffoldOptions): string {
   const clean = (value: string) =>
     sanitizeSingleLine(value).replace(/\\/g, "\\\\");
   return `[Desktop Entry]
@@ -41,29 +37,20 @@ Categories=Utility;
 export const DEFAULT_TAURI_CSP =
   "default-src 'self' ipc: http://ipc.localhost https://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost https://asset.localhost; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
-/**
- * Tauri v2 バックエンド（`src-tauri/`）・既定アイコン・CI・統一リリースワークフローを生成する
- */
-export function generateTauriFiles(options: ScaffoldOptions): GeneratedFile[] {
-  const libIdent = `${toRustCrateIdent(options.name)}_lib`;
-  const devPort = 5173;
-  const frontendDist = "../dist";
-  const trimmedPubkey = options.tauriUpdaterPubkey?.trim() ?? "";
-  const enableUpdater = options.tauriUpdater && trimmedPubkey.length > 0;
+function buildTauriCargoToml(
+  options: ScaffoldOptions,
+  libIdent: string,
+  enableUpdater: boolean,
+): string {
   const isUnlicensed = options.license === "UNLICENSED";
-
   const updaterDeps = enableUpdater
-    ? `tauri-plugin-process = "2"
-tauri-plugin-updater = "2"
-`
+    ? `tauri-plugin-process = "2"\ntauri-plugin-updater = "2"\n`
     : "";
-
   const licenseSection = isUnlicensed
-    ? `publish = false
-license-file = "../LICENSE"`
+    ? `publish = false\nlicense-file = "../LICENSE"`
     : `license = "${escapeTomlString(options.license)}"`;
 
-  const cargoToml = `[package]
+  return `[package]
 name = "${escapeTomlString(options.name)}"
 version = "${escapeTomlString(options.version)}"
 description = "${escapeTomlString(options.description)}"
@@ -94,7 +81,13 @@ opt-level = 3
 panic = "abort"
 strip = true
 `;
+}
 
+function buildTauriConf(
+  options: ScaffoldOptions,
+  enableUpdater: boolean,
+  trimmedPubkey: string,
+): Record<string, unknown> {
   const tauriConf: Record<string, unknown> = {
     $schema: "https://schema.tauri.app/config/2",
     productName: options.appTitle,
@@ -103,9 +96,9 @@ strip = true
     identifier: options.tauriIdentifier,
     build: {
       beforeDevCommand: "bun run dev",
-      devUrl: `http://localhost:${devPort}`,
+      devUrl: "http://localhost:5173",
       beforeBuildCommand: "bun run build",
-      frontendDist,
+      frontendDist: "../dist",
     },
     app: {
       windows: [
@@ -153,7 +146,6 @@ strip = true
       },
     },
   };
-
   if (enableUpdater) {
     tauriConf.plugins = {
       updater: {
@@ -167,42 +159,38 @@ strip = true
       },
     };
   }
-
-  const buildRs = `fn main() {
-    tauri_build::build()
+  return tauriConf;
 }
-`;
 
-  const tauriGitignore = `/target
-`;
+function buildTauriRustSourceFiles(
+  options: ScaffoldOptions,
+  libIdent: string,
+  enableUpdater: boolean,
+): GeneratedFile[] {
+  const escapedTitleRust = escapeRustString(options.appTitle);
+  const escapedVersionRust = escapeRustString(options.version);
+  const updaterPluginSetup = enableUpdater
+    ? `        .plugin(tauri_plugin_process::init())\n        .plugin(tauri_plugin_updater::Builder::new().build())\n`
+    : "";
 
-  const capabilities = {
-    $schema: "../gen/schemas/desktop-schema.json",
-    identifier: "default",
-    description: "既定ウィンドウ向け権限設定",
-    windows: ["main"],
-    permissions: [
-      "core:default",
-      "opener:default",
-      ...(enableUpdater ? ["updater:default", "process:default"] : []),
-    ],
-  };
-
-  const mainRs = `// Windows リリースビルドでコンソールウィンドウを表示しない
+  return [
+    {
+      path: "src-tauri/build.rs",
+      content: `fn main() {\n    tauri_build::build()\n}\n`,
+    },
+    {
+      path: "src-tauri/src/main.rs",
+      content: `// Windows リリースビルドでコンソールウィンドウを表示しない
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
     ${libIdent}::run();
 }
-`;
-
-  const updaterPluginSetup = enableUpdater
-    ? `        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-`
-    : "";
-
-  const libRs = `mod commands;
+`,
+    },
+    {
+      path: "src-tauri/src/lib.rs",
+      content: `mod commands;
 mod error;
 mod models;
 mod services;
@@ -215,9 +203,11 @@ ${updaterPluginSetup}        .invoke_handler(tauri::generate_handler![commands::
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
-`;
-
-  const errorRs = `use serde::Serialize;
+`,
+    },
+    {
+      path: "src-tauri/src/error.rs",
+      content: `use serde::Serialize;
 use thiserror::Error;
 
 /// アプリ共通エラー型
@@ -236,9 +226,11 @@ impl Serialize for AppError {
         serializer.serialize_str(&self.to_string())
     }
 }
-`;
-
-  const modelsRs = `use serde::Serialize;
+`,
+    },
+    {
+      path: "src-tauri/src/models/mod.rs",
+      content: `use serde::Serialize;
 
 /// フロントエンドへ返すアプリステータス情報
 #[derive(Debug, Serialize)]
@@ -247,12 +239,11 @@ pub struct AppStatus {
     pub app_name: String,
     pub version: String,
 }
-`;
-
-  const escapedTitleRust = escapeRustString(options.appTitle);
-  const escapedVersionRust = escapeRustString(options.version);
-
-  const servicesRs = `use crate::error::AppError;
+`,
+    },
+    {
+      path: "src-tauri/src/services/mod.rs",
+      content: `use crate::error::AppError;
 use crate::models::AppStatus;
 
 /// アプリステータスを構築する
@@ -277,9 +268,11 @@ mod tests {
         assert_eq!(status.app_name, "${escapedTitleRust}");
     }
 }
-`;
-
-  const commandsRs = `use crate::error::AppError;
+`,
+    },
+    {
+      path: "src-tauri/src/commands/mod.rs",
+      content: `use crate::error::AppError;
 use crate::models::AppStatus;
 use crate::services;
 
@@ -288,45 +281,13 @@ use crate::services;
 pub fn get_app_status() -> Result<AppStatus, AppError> {
     services::build_app_status("${escapedTitleRust}", env!("CARGO_PKG_VERSION"))
 }
-`;
+`,
+    },
+  ];
+}
 
-  const withSite = hasDownloadSite(options);
-  const workflowTitle = withSite
-    ? "CI・リリース・公式サイト配備"
-    : "CI & リリース";
-  const deploySiteInput = withSite
-    ? `      deploy_site:
-        description: "公式ダウンロードページ（GitHub Pages）を手動で再配備する"
-        required: false
-        default: false
-        type: boolean
-`
-    : "";
-  const signingEnv = enableUpdater
-    ? `          TAURI_SIGNING_PRIVATE_KEY: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-`
-    : "";
-  const draftFlags = [
-    "--draft",
-    ...(isUnlicensed ? ["--require-private"] : []),
-    `--title-prefix ${escapeYamlDoubleQuoted(options.appTitle)}`,
-    '--prerelease "$INPUT_PRERELEASE"',
-  ].join(" ");
-  const finalizeFlags = [
-    "--finalize",
-    ...(isUnlicensed ? ["--require-private"] : []),
-    ...(!isUnlicensed ? ["--fix-updater-json"] : []),
-    '--release-id "$RELEASE_ID"',
-    '--tag "$TAG_NAME"',
-    '--prerelease "$INPUT_PRERELEASE"',
-  ].join(" ");
-  const finalizeStepName = isUnlicensed
-    ? "Re-verify private guard & publish draft release"
-    : "Fix latest.json URLs & publish draft release";
-
-  const deploySiteJob = withSite
-    ? `
+function buildTauriDeploySiteJob(): string {
+  return `
   # 公式ダウンロードページは安定版の公開時または手動指定時のみ更新する
   deploy-site:
     name: Deploy Official Site (GitHub Pages)
@@ -357,43 +318,11 @@ pub fn get_app_status() -> Result<AppStatus, AppError> {
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-`
-    : "";
+`;
+}
 
-  const ciYml = `name: ${workflowTitle}
-
-on:
-  pull_request:
-    branches:
-      - prime
-      - develop
-  push:
-    branches:
-      - prime
-      - develop
-    tags:
-      - "v*"
-  workflow_dispatch:
-    inputs:
-      prerelease:
-        description: "Pre-release 判定 (auto: タグから自動判定 / true: 強制 Pre-release / false: 安定版)"
-        required: false
-        default: "auto"
-        type: choice
-        options:
-          - "auto"
-          - "true"
-          - "false"
-${deploySiteInput}
-permissions:
-  contents: read
-
-concurrency:
-  group: ci-${options.name}-\${{ github.ref }}
-  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
-
-jobs:
-  verify:
+function buildTauriVerifyJob(): string {
+  return `  verify:
     name: Verify (Frontend & Rust)
     runs-on: ubuntu-24.04
     steps:
@@ -448,43 +377,14 @@ jobs:
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
       - name: Rust unit tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib`;
+}
 
-  prepare-release:
-    name: Prepare Draft Release
-    needs: verify
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/prime' || startsWith(github.ref, 'refs/tags/')))
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    outputs:
-      skipped: \${{ steps.draft.outputs.skipped }}
-      tag_name: \${{ steps.draft.outputs.tag_name }}
-      is_prerelease: \${{ steps.draft.outputs.is_prerelease }}
-      release_id: \${{ steps.draft.outputs.release_id }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Tag & create single draft release
-        id: draft
-        env:
-          GH_TOKEN: \${{ github.token }}
-          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
-        run: bunx @ankred/toolkit-dev ci-release ${draftFlags}
-
-  build-tauri:
+function buildTauriBuildJob(enableUpdater: boolean): string {
+  const signingEnv = enableUpdater
+    ? `          TAURI_SIGNING_PRIVATE_KEY: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: \${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}\n`
+    : "";
+  return `  build-tauri:
     name: Build & Upload (\${{ matrix.label }})
     needs: [prepare-release]
     if: needs.prepare-release.outputs.skipped != 'true'
@@ -554,7 +454,109 @@ ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
           releaseDraft: true
           prerelease: \${{ needs.prepare-release.outputs.is_prerelease == 'true' }}
           includeUpdaterJson: ${enableUpdater}
-          args: \${{ matrix.args }}
+          args: \${{ matrix.args }}`;
+}
+
+function buildTauriCiYml(
+  options: ScaffoldOptions,
+  enableUpdater: boolean,
+): string {
+  const isUnlicensed = options.license === "UNLICENSED";
+  const withSite = hasDownloadSite(options);
+  const workflowTitle = withSite
+    ? "CI・リリース・公式サイト配備"
+    : "CI & リリース";
+  const deploySiteInput = withSite
+    ? `      deploy_site:\n        description: "公式ダウンロードページ（GitHub Pages）を手動で再配備する"\n        required: false\n        default: false\n        type: boolean\n`
+    : "";
+  const draftFlags = [
+    "--draft",
+    ...(isUnlicensed ? ["--require-private"] : []),
+    `--title-prefix ${escapeYamlDoubleQuoted(options.appTitle)}`,
+    '--prerelease "$INPUT_PRERELEASE"',
+  ].join(" ");
+  const finalizeFlags = [
+    "--finalize",
+    ...(isUnlicensed ? ["--require-private"] : []),
+    ...(!isUnlicensed ? ["--fix-updater-json"] : []),
+    '--release-id "$RELEASE_ID"',
+    '--tag "$TAG_NAME"',
+    '--prerelease "$INPUT_PRERELEASE"',
+  ].join(" ");
+  const finalizeStepName = isUnlicensed
+    ? "Re-verify private guard & publish draft release"
+    : "Fix latest.json URLs & publish draft release";
+
+  return `name: ${workflowTitle}
+
+on:
+  pull_request:
+    branches:
+      - prime
+      - develop
+  push:
+    branches:
+      - prime
+      - develop
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Pre-release 判定 (auto: タグから自動判定 / true: 強制 Pre-release / false: 安定版)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - "auto"
+          - "true"
+          - "false"
+${deploySiteInput}
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${options.name}-\${{ github.ref }}
+  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
+
+jobs:
+${buildTauriVerifyJob()}
+
+  prepare-release:
+    name: Prepare Draft Release
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/prime' || startsWith(github.ref, 'refs/tags/')))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      skipped: \${{ steps.draft.outputs.skipped }}
+      tag_name: \${{ steps.draft.outputs.tag_name }}
+      is_prerelease: \${{ steps.draft.outputs.is_prerelease }}
+      release_id: \${{ steps.draft.outputs.release_id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Tag & create single draft release
+        id: draft
+        env:
+          GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
+        run: bunx @ankred/toolkit-dev ci-release ${draftFlags}
+
+${buildTauriBuildJob(enableUpdater)}
 
   finalize-release:
     name: Publish GitHub Release
@@ -584,28 +586,48 @@ ${signingEnv}          APPIMAGE_EXTRACT_AND_RUN: "1"
           TAG_NAME: \${{ needs.prepare-release.outputs.tag_name }}
           INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
         run: bunx @ankred/toolkit-dev ci-release ${finalizeFlags}
-${deploySiteJob}`;
+${withSite ? buildTauriDeploySiteJob() : ""}`;
+}
+
+/**
+ * Tauri v2 バックエンド（`src-tauri/`）・既定アイコン・CI・統一リリースワークフローを生成する
+ */
+export function generateTauriFiles(options: ScaffoldOptions): GeneratedFile[] {
+  const libIdent = `${toRustCrateIdent(options.name)}_lib`;
+  const trimmedPubkey = options.tauriUpdaterPubkey?.trim() ?? "";
+  const enableUpdater = options.tauriUpdater && trimmedPubkey.length > 0;
+  const capabilities = {
+    $schema: "../gen/schemas/desktop-schema.json",
+    identifier: "default",
+    description: "既定ウィンドウ向け権限設定",
+    windows: ["main"],
+    permissions: [
+      "core:default",
+      "opener:default",
+      ...(enableUpdater ? ["updater:default", "process:default"] : []),
+    ],
+  };
 
   return [
-    { path: "src-tauri/.gitignore", content: tauriGitignore },
-    { path: "src-tauri/Cargo.toml", content: cargoToml },
+    { path: "src-tauri/.gitignore", content: "/target\n" },
+    {
+      path: "src-tauri/Cargo.toml",
+      content: buildTauriCargoToml(options, libIdent, enableUpdater),
+    },
     {
       path: "src-tauri/tauri.conf.json",
-      content: `${JSON.stringify(tauriConf, null, 2)}\n`,
+      content: `${JSON.stringify(buildTauriConf(options, enableUpdater, trimmedPubkey), null, 2)}\n`,
     },
-    { path: "src-tauri/build.rs", content: buildRs },
     {
       path: "src-tauri/capabilities/default.json",
       content: `${JSON.stringify(capabilities, null, 2)}\n`,
     },
-    { path: "src-tauri/src/main.rs", content: mainRs },
-    { path: "src-tauri/src/lib.rs", content: libRs },
-    { path: "src-tauri/src/error.rs", content: errorRs },
-    { path: "src-tauri/src/models/mod.rs", content: modelsRs },
-    { path: "src-tauri/src/services/mod.rs", content: servicesRs },
-    { path: "src-tauri/src/commands/mod.rs", content: commandsRs },
+    ...buildTauriRustSourceFiles(options, libIdent, enableUpdater),
     ...generateDefaultTauriIcons(),
-    { path: ".github/workflows/ci.yml", content: ciYml },
+    {
+      path: ".github/workflows/ci.yml",
+      content: buildTauriCiYml(options, enableUpdater),
+    },
     {
       path: `src-tauri/linux/${options.name}.desktop`,
       content: buildLinuxDesktopEntry(options),

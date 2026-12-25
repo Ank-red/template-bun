@@ -5,7 +5,7 @@ import { escapeHtml, escapeHtmlAttr, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
 /** 公式ダウンロードサイトを配置する ANKRED のドメイン */
-export const DOWNLOAD_SITE_DOMAIN = "ank.red";
+const DOWNLOAD_SITE_DOMAIN = "ank.red";
 
 /**
  * 公式ダウンロードサイト（GitHub Pages）を生成する対象（Public な Tauri アプリ）かを判定する

@@ -4,6 +4,44 @@
 import { escapeTomlString } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
+function buildCfDeployJob(options: ScaffoldOptions, distDir: string): string {
+  return `
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: [verify, release]
+    if: github.event_name != 'pull_request' && needs.release.outputs.deploy_target != 'none'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build production bundle
+        run: bun run build
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ${distDir} --project-name=${options.name} --branch=\${{ needs.release.outputs.deploy_target == 'production' && 'prime' || 'preview' }}
+`;
+}
+
 /**
  * Web プロジェクトの単一 CI・リリース・配備ワークフロー（`.github/workflows/ci.yml`）と
  * Cloudflare Pages 設定（`wrangler.toml`）を生成する
@@ -41,43 +79,7 @@ export function generateWebCiFiles(
     '--prerelease "$INPUT_PRERELEASE"',
     ...(isCfPages ? ['--deploy-target "$INPUT_DEPLOY_TARGET"'] : []),
   ].join(" ");
-  const deployJobBlock = isCfPages
-    ? `
-  deploy:
-    name: Deploy to Cloudflare Pages
-    needs: [verify, release]
-    if: github.event_name != 'pull_request' && needs.release.outputs.deploy_target != 'none'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      deployments: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-          persist-credentials: false
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build production bundle
-        run: bun run build
-
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy ${distDir} --project-name=${options.name} --branch=\${{ needs.release.outputs.deploy_target == 'production' && 'prime' || 'preview' }}
-`
-    : "";
+  const deployJobBlock = isCfPages ? buildCfDeployJob(options, distDir) : "";
 
   const ciYml = `name: ${workflowName}
 

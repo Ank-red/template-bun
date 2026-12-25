@@ -1,5 +1,12 @@
 # 更新履歴
 
+## [1.0.0] - 2026-12-26
+
+### 🛠️ 変更・改善
+
+- 新規プロジェクト生成テンプレートを単一 ci.yml と現行共通規約へ完全準拠 ([`567b714`](https://github.com/Ank-red/template-bun/commit/567b714))
+- CI/リリースを単一 ci.yml へ統合し release スクリプトを 1 行化 ([`355f224`](https://github.com/Ank-red/template-bun/commit/355f224))
+
 ## [1.0.0-pre.5] - 2026-12-11
 
 ### ✨ 追加
@@ -13,6 +20,11 @@
 ### 🐛 修正
 
 - 作った直後のプロジェクトが書式チェックで失敗する問題を修正 ([`8012ba4`](https://github.com/Ank-red/template-bun/commit/8012ba4))
+
+## [1.0.0-pre.4] - 2026-12-08
+
+### 🐛 修正
+
 - PR #1/#2統合後の予約語・制御文字境界テスト整合性を修正 ([`b4829ef`](https://github.com/Ank-red/template-bun/commit/b4829ef))
 - 全テンプレのエスケープ・Tauriアイコン生成・bun --bun・UNLICENSED・新README構成を実装 ([`50102db`](https://github.com/Ank-red/template-bun/commit/50102db))
 - writeScaffold境界検証・バイナリ出力・CLI引数バリデーションを強化 ([`8140cd6`](https://github.com/Ank-red/template-bun/commit/8140cd6))

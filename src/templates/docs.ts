@@ -1,5 +1,5 @@
 /**
- * README / AGENTS.md / LICENSE / 開発規約ドキュメント群のテンプレート生成
+ * README / AGENTS.md / LICENSE ドキュメント群のテンプレート生成
  */
 import { escapeHtml, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
@@ -12,29 +12,54 @@ export const PROPRIETARY_LICENSE_TEXT = `Copyright (c) ANKRED. All Rights Reserv
 Proprietary and confidential. Unauthorized copying, distribution, or modification of this repository, via any medium, is strictly prohibited.
 `;
 
-function buildStackRefs(options: ScaffoldOptions): string[] {
-  const refs: string[] = [];
+function buildCommonDocRefs(options: ScaffoldOptions): string[] {
+  const refs = [
+    "- `../ankred-handler-one/README/agents.md`（ローカル並列配置時のみ参照）",
+    "- `../ankred-handler-one/README/common.md`（ローカル並列配置時のみ参照）",
+  ];
   if (options.projectType === "web" || options.projectType === "tauri") {
     refs.push(
-      "  - `../ankred-handler-one/standards/stack-svelte-ts.md`（ローカル並列配置時のみ参照）",
+      "- `../ankred-handler-one/README/web-svelte.md`（ローカル並列配置時のみ参照）",
     );
   }
-  if (options.projectType === "tauri") {
+  if (options.projectType === "tauri" || options.projectType === "rust-crate") {
     refs.push(
-      "  - `../ankred-handler-one/standards/stack-rust-tauri.md`（ローカル並列配置時のみ参照）",
-    );
-  }
-  if (options.projectType === "rust-crate") {
-    refs.push(
-      "  - `../ankred-handler-one/standards/stack-rust-tauri.md`（1. Rust 共通規約、ローカル並列配置時のみ参照）",
-    );
-  }
-  if (options.projectType === "bun-lib") {
-    refs.push(
-      "  - `../ankred-handler-one/standards/stack-bun-lib.md`（ローカル並列配置時のみ参照）",
+      "- `../ankred-handler-one/README/rust-tauri.md`（ローカル並列配置時のみ参照）",
     );
   }
   return refs;
+}
+
+function buildDirectorySummary(options: ScaffoldOptions): string {
+  if (options.projectType === "web") {
+    const ext = options.language;
+    return `- \`src/main.${ext}\`・\`src/App.svelte\`・\`src/app.css\`・\`src/app.d.ts\`: エントリ・シェル・スタイル・グローバル型宣言
+- \`src/views/\`: 画面層（親画面は \`View\` 接尾辞なしの \`<Screen>.svelte\`、専用サブ部品は \`<Screen><Part>.svelte\`）
+- \`src/components/\`: 2 画面以上で再利用する汎用 UI 部品（\`Bar*\`・\`Dialog*\`・\`Drawer*\`・\`Field*\` 等）
+- \`src/states/\`: Svelte 5 Runes を用いる画面状態（\`<domain>State.svelte.${ext}\`）
+- \`src/core/\`: ドメイン型定義（\`types.${ext}\`）および UI 非依存の純粋ロジック
+- \`README.md\`・\`README/img/\`: 使う人向けガイド（ビルド時に \`__APP_README_HTML__\` として内蔵）と画像アセット
+- \`.github/workflows/ci.yml\`: 検証・リリース・配備を一元化する単一ワークフロー`;
+  }
+  if (options.projectType === "tauri") {
+    const ext = options.language;
+    return `- \`src/\`: フロントエンド UI（\`views/\`・\`components/\`・\`states/\`・\`core/\`）および \`src/core/tauriCompat.${ext}\`（非 Tauri モックフォールバック）
+- \`src-tauri/src/\`: Tauri v2 Rust バックエンド（\`commands/\` 薄い窓口・\`services/\` 実処理・\`models/\` DTO・\`error.rs\` 共通エラー型）
+- \`README.md\`・\`README/img/\`: 使う人向けガイド（ビルド時に \`__APP_README_HTML__\` として内蔵）と画像アセット
+- \`.github/workflows/ci.yml\`: 検証・リリース・配布を一元化する単一ワークフロー`;
+  }
+  if (options.projectType === "bun-lib") {
+    const ext = options.language;
+    return `- \`cli.${ext}\`: CLI エントリーポイント
+- \`index.${ext}\`: ライブラリ公開窓口
+- \`src/\`: 機能単位のコア実装モジュール群
+- \`tests/\`: Bun 内蔵テスト（\`bun test\`）
+- \`.github/workflows/ci.yml\`: 検証・リリース・公開を一元化する単一ワークフロー`;
+  }
+  return `- \`src/lib.rs\`: クレート公開 API およびエラー型定義
+- \`toolkit-dev.config.json\`: リリース履歴設定
+- \`.github/workflows/ci.yml\`: 検証・リリース・公開を一元化する単一ワークフロー
+- ライブラリクレートのため \`Cargo.lock\` は \`.gitignore\` 対象とする`;
 }
 
 function buildVerificationGates(options: ScaffoldOptions): string[] {
@@ -49,7 +74,7 @@ function buildVerificationGates(options: ScaffoldOptions): string[] {
     case "tauri":
       return [
         "- フロントエンド: `bun run check`・`bun test`（テストがある場合）・`bun run build`",
-        "- バックエンド（`src-tauri/`）: `cargo fmt --check` / `cargo clippy -- -D warnings` / `cargo test`",
+        "- バックエンド（`src-tauri/`）: `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test`",
         "- UI 実測検証（UI 変更時）: 非 Tauri ブラウザモック環境で `chrome-devtools` MCP による実描画・レイアウト崩れ・コンソールエラーゼロを確認",
       ];
     case "bun-lib":
@@ -77,131 +102,80 @@ function escapeMarkdownAlt(value: string): string {
 function buildAgentsMd(options: ScaffoldOptions): string {
   const safeTitle = escapeMarkdownText(options.appTitle);
   const safeDesc = escapeMarkdownText(options.description);
-  const stackRefs = buildStackRefs(options);
   const gates = buildVerificationGates(options);
   const isUnlicensed = options.license === "UNLICENSED";
 
   const commonSection = options.useCommonDocs
-    ? `## 1. 共通規約の参照（作業開始前に必読）
+    ? `## 1. 共通規約の参照
 
-本リポジトリでは、ワークスペース先頭の共通フォルダ \`ankred-handler-one\`（並列パス \`../ankred-handler-one/\`）の以下ルールを適用する。
-※個別ルールと競合する場合は、本ファイルおよび本リポジトリ内の仕様書を優先する。
+作業開始前に以下の共通規約を確認すること（ローカル並列配置時のみ参照。単体配置時は本ファイルに従う）。
 
-- 行動・運用ルール: \`../ankred-handler-one/COMMON_AGENTS.md\`（ローカル並列配置時のみ参照）
-- 共通コーディング規約: \`../ankred-handler-one/standards/common.md\`（ローカル並列配置時のみ参照）
-- 適用スタック規約:
-${stackRefs.join("\n")}
+${buildCommonDocRefs(options).join("\n")}
 
-※横断的な仕様変更・共通化が必要な場合は、本リポジトリ内で完結させずに報告・相談すること。単体リポジトリのみを開いており \`../ankred-handler-one/\` が存在しない場合は、本ファイルと [\`README/CODING_STANDARDS.md\`](./README/CODING_STANDARDS.md) に従って作業すること。`
-    : `## 1. 開発・行動ルール
+横断的な仕様変更・共通化が必要な場合は、独断で範囲を広げず開発者へ報告すること。`
+    : `## 1. 基本ルール
 
+- 応答・実装計画・コードコメント・コミットメッセージは自然な日本語で書く。
 - 外部の Linter / Formatter（ESLint / Biome / Prettier 等）を勝手に導入しない。
-- 型チェックを緩めたり、\`any\` への逃避を行わない。
-- 応答・実装計画・コードコメント・コミットメッセージは日本語で行う。`;
+- 型チェックの緩和や \`any\` への逃避を行わない。
+- \`prime\` への直接コミット・直接 push は禁止し、変更は \`develop\` へ統合して PR で \`prime\` へ反映する。
+- コミット接頭辞は \`Add:\` / \`Change:\` / \`Fix:\` / \`Remove:\` / \`Dev:\` の 5 種のみとし、前 4 種の 1 行目には技術用語を書かず使う人目線の変化を記載する（内部変更は \`Dev:\`）。`;
 
-  const privateGuard = isUnlicensed
-    ? `\n- **非公開リポジトリ安全弁（\`UNLICENSED\`）**: リモートへ push する直前に必ず \`gh repo view ${sanitizeSingleLine(options.githubOwner)}/${sanitizeSingleLine(options.name)} --json isPrivate,visibility\` で **Private** であることを確認し、万一 Public だった場合は即時中止すること。`
-    : "";
+  const constraints: string[] = [];
+  if (isUnlicensed) {
+    constraints.push(
+      `- **非公開リポジトリ安全弁（\`UNLICENSED\`）**: リモートへ push する直前に必ず \`gh repo view ${sanitizeSingleLine(options.githubOwner)}/${sanitizeSingleLine(options.name)} --json isPrivate,visibility\` で \`isPrivate: true\` を確認し、公開状態だった場合は即時中止すること。`,
+    );
+  }
+  if (options.projectType === "tauri") {
+    constraints.push(
+      `- **非 Tauri ブラウザモック維持**: \`src/core/tauriCompat.${options.language}\` のフォールバックにより、通常ブラウザ環境でも主要画面が動作する状態を保つ。`,
+    );
+    constraints.push(
+      "- **旧メジャー保守（LTS ブランチ）**: 旧メジャー（直前メジャー `N-1` まで）を保守する場合は保護ブランチ `lts/v<MAJOR>` を用い、重大な不具合・脆弱性修正のみ PR 経由で投入する（EOL 時は削除）。",
+    );
+  }
+  if (isPwaProject(options)) {
+    const dir = staticDir(options);
+    constraints.push(
+      `- **Web / PWA 標準 4 点セット**: \`viewport-fit=cover\` と \`src/pwa.css\` のセーフエリア余白、\`${dir}/manifest.webmanifest\` の \`display_override\`（WCO）、\`src/core/viewTransition.${options.language}\` の \`runViewTransition\` を維持する。\`${dir}/pwa/screenshot-wide.png\`（1280×720）・\`screenshot-narrow.png\`（720×1280）は仮画像のため実画面へ差し替える。`,
+    );
+  }
+  if (
+    options.projectType === "web" &&
+    options.webDeploy === "cloudflare-pages"
+  ) {
+    constraints.push(
+      `- **Cloudflare Pages 配備**: 単一の \`.github/workflows/ci.yml\` 内 \`deploy\` ジョブがプレリリース版を \`--branch=preview\`、安定版のみ \`--branch=prime\` へ配備する。初回のみ Cloudflare Pages プロジェクト \`${sanitizeSingleLine(options.name)}\` 作成と Secrets（\`CLOUDFLARE_API_TOKEN\` / \`CLOUDFLARE_ACCOUNT_ID\`）登録を行い、セキュリティヘッダーは \`${staticDir(options)}/_headers\` で管理する。`,
+    );
+  }
+  if (hasDownloadSite(options)) {
+    constraints.push(
+      `- **公式ダウンロードサイト・Linux 名称分離**: \`site/\` を \`https://${downloadSiteHost(options)}/\` へ GitHub Pages Actions（\`.github/workflows/ci.yml\` 内 \`deploy-site\`）で配備する（初回のみ Settings → Pages で GitHub Actions 選択と DNS CNAME \`${sanitizeSingleLine(options.githubOwner).toLowerCase()}.github.io\` 登録が必要）。Linux 実行ファイル名・アイコン名は \`${sanitizeSingleLine(options.name)}\` 固定とし、表示名は \`src-tauri/linux/${sanitizeSingleLine(options.name)}.desktop\` の \`Name\` に記載する。`,
+    );
+  }
+
+  const constraintSection =
+    constraints.length > 0
+      ? `\n## 3. リポジトリ固有の制約・配備設定\n\n${constraints.join("\n")}\n`
+      : "";
+  const verificationHeadingNumber = constraints.length > 0 ? "4" : "3";
 
   return `# AGENTS.md — ${safeTitle}
 
 ${commonSection}
 
-## 2. ブランチ・PR 運用原則
+## 2. プロジェクト概要・構成
 
-- **\`develop\` 統合と完成後 \`develop\` → \`prime\` PR**: \`prime\` ブランチへの直接コミット／直接 push を禁止する。日常の開発・修正は作業ブランチ（例: \`add/*\`, \`change/*\`, \`fix/*\`, \`remove/*\`, \`dev/*\`）から \`develop\` ブランチへ集約し、全検証ゲート通過後に \`origin/develop\` へ push する。完成後に司令の指示を受けて \`gh pr create --base prime --head develop\` により \`develop\` → \`prime\` の Pull Request を発行する。
-- **リリース処理と CI 一元化**: プレリリース・安定版を問わず、バージョンバンプ・リリース処理はすべて司令（人間）が実施する。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約する。${privateGuard}
+**${safeTitle}** — ${safeDesc}（利用者向けガイド: [\`README.md\`](./README.md)）
 
-## 3. プロジェクト概要・固有ドキュメント
+${buildDirectorySummary(options)}
+${constraintSection}
+## ${verificationHeadingNumber}. 検証コマンド
 
-**${safeTitle}** — ${safeDesc}
-
-- エンドユーザー向け概要・使い方: [\`README.md\`](./README.md)
-- 開発手順・ビルド・リリース運用: [\`README/DEVELOPMENT.md\`](./README/DEVELOPMENT.md)
-- 固有コーディング規約: [\`README/CODING_STANDARDS.md\`](./README/CODING_STANDARDS.md)
-
-## 4. 検証ゲート（完了報告前に必須実行）
-
-コードを変更したら、完了報告前に以下がエラー・警告ゼロで通過することを確認する：
+コード変更後は、完了報告前に以下がエラー・警告ゼロで通過することを確認する：
 
 ${gates.join("\n")}
-
-## 5. コミット規約
-
-${COMMIT_RULES_MD}
-`;
-}
-
-/** 生成する AGENTS.md に記載する 5 種のコミット規約 */
-export const COMMIT_RULES_MD = `コミットメッセージの先頭には次の 5 種の接頭辞のみを使用する（\`README/CHANGELOG.md\`・リリースノート・アプリ内更新履歴の自動分類に使われる）。
-
-| 接頭辞     | 用途                                                                                         | 履歴・リリースノート |
-| :--------- | :------------------------------------------------------------------------------------------- | :------------------- |
-| \`Add:\`    | 機能・画面・オプションの追加                                                                 | 掲載する             |
-| \`Change:\` | 既存の仕様・表示・挙動の変更                                                                 | 掲載する             |
-| \`Fix:\`    | 不具合の修正                                                                                 | 掲載する             |
-| \`Remove:\` | 機能・設定の削除                                                                             | 掲載する             |
-| \`Dev:\`    | 使う人から見た挙動が変わらない変更（テスト・リファクタ・ドキュメント・CI・バージョン更新） | 掲載しない           |
-
-- \`Add:\` / \`Change:\` / \`Fix:\` / \`Remove:\` の 1 行目には関数名・ファイル名・技術用語を書かず、使う人から見た変化を平易な日本語で書く。技術的な詳細は PR 本文に記載する。
-- \`Dev:\` も後から \`git log\` で意図が分かる平易な日本語で書く。`;
-
-function buildCodingStandardsMd(options: ScaffoldOptions): string {
-  const safeTitle = escapeMarkdownText(options.appTitle);
-  const stackRefs = buildStackRefs(options)
-    .map((line) => line.replace(/^ {2}/, ""))
-    .join("\n");
-
-  const commonHeader = options.useCommonDocs
-    ? `## 適用する共通規約
-
-共通の運用ルールおよび各技術スタックの基本原則は、以下を参照してください：
-
-- 全プロジェクト共通規約: \`../ankred-handler-one/standards/common.md\`（ローカル並列配置時のみ参照）
-${stackRefs}
-
----`
-    : "";
-
-  let dirSection = "";
-  if (options.projectType === "web" || options.projectType === "tauri") {
-    const ext = options.language;
-    const extraTauri =
-      options.projectType === "tauri"
-        ? `\n### バックエンド（\`src-tauri/src/\`）\n\n- \`commands/\`: \`#[tauri::command]\` の薄い窓口。\n- \`services/\`: 実処理モジュール群。\n- \`models/\`: フロント連携用 DTO（\`#[serde(rename_all = "camelCase")]\`）。\n- \`error.rs\`: アプリ共通エラー型（\`thiserror\`）。\n`
-        : "";
-    dirSection = `## 1. ディレクトリ構成と責務（${safeTitle} 固有）
-
-### フロントエンド（\`src/\`）
-
-- \`src/main.${ext}\`・\`src/App.svelte\`・\`src/app.css\`・\`src/app.d.ts\`: アプリのエントリ・シェル・スタイル・グローバル型宣言。
-- \`src/views/\`: 画面層（親画面は \`View\` 接尾辞なしの \`<Screen>.svelte\`、1 画面専用サブ部品は \`<Screen><Part>.svelte\` としてフラット配置）。
-- \`src/components/\`: 2 画面以上で再利用する汎用 UI 部品（\`Bar*\`・\`Dialog*\`・\`Drawer*\`・\`Field*\` 等の役割接頭辞でフラット配置）。
-- \`src/states/\`: Svelte 5 Runes を用いる画面状態（\`<domain>State.svelte.${ext}\`）。
-- \`src/core/\`: ドメイン型定義（\`types.${ext}\`）および UI 非依存の純粋ロジック（\`.${ext}\`）。
-${extraTauri}`;
-  } else if (options.projectType === "bun-lib") {
-    const ext = options.language;
-    dirSection = `## 1. ディレクトリ構成と責務（${safeTitle} 固有）
-
-- \`cli.${ext}\`: CLI エントリーポイント。
-- \`index.${ext}\`: ライブラリ公開窓口。
-- \`src/\`: 機能単位のコア実装モジュール群。
-- \`tests/\`: Bun 内蔵テスト（\`bun test\`）。`;
-  } else {
-    dirSection = `## 1. ディレクトリ構成と責務（${safeTitle} 固有）
-
-- \`src/lib.rs\`: クレート公開 API およびエラー型定義。
-- ライブラリクレートのため \`Cargo.lock\` は \`.gitignore\` 対象とする。`;
-  }
-
-  return `# ${safeTitle} 固有コーディング規約
-
-本プロジェクトに固有のディレクトリ構成と設計ルールを定めます。
-
-${commonHeader}
-
-${dirSection}
 `;
 }
 
@@ -295,11 +269,9 @@ ${usageSection}
 
 ## 開発者向けドキュメント
 
-ビルド手順・開発コマンド・ディレクトリ構成・リリース運用については、以下の開発者向けドキュメントを参照してください：
+開発コマンド・ディレクトリ構成・固有制約・運用ルールについては以下を参照してください：
 
-- [開発ガイド](./README/DEVELOPMENT.md)
-- [固有コーディング規約](./README/CODING_STANDARDS.md)
-- [エージェント運用ルール](./AGENTS.md)
+- [開発規約・運用ルール](./AGENTS.md)
 
 ## ライセンス
 
@@ -308,130 +280,6 @@ ${licenseBlock}
 ---
 
 ANKRED — "Creative be FREE"
-`;
-}
-
-function buildDevelopmentMd(options: ScaffoldOptions): string {
-  const safeTitle = escapeMarkdownText(options.appTitle);
-
-  let commands = "";
-  let dirSummary = "";
-  if (options.projectType === "web") {
-    commands = `\`\`\`bash
-bun install
-bun run dev       # 開発サーバー起動 (bun --bun vite)
-bun run check     # 型・構文・フォーマットチェック（自動整形含む）
-bun run build     # 本番ビルド
-bun run preview   # ビルド成果物のローカル確認
-\`\`\``;
-    dirSummary = `- \`src/\`: アプリ本体（\`views/\`, \`components/\`, \`states/\`, \`core/\`）
-- \`README.md\`: エンドユーザー向けガイド（ビルド時に \`__APP_README_HTML__\` として内蔵）
-- \`README/img/\`: ガイド用画像アセット
-- \`.github/workflows/ci.yml\`: PR / \`prime\` 向け検証 CI`;
-  } else if (options.projectType === "tauri") {
-    commands = `\`\`\`bash
-bun install
-bun tauri dev     # デスクトップアプリ開発起動
-bun run dev       # フロントエンド単体（ブラウザモック検証用）
-bun run check     # フロントエンド型・フォーマットチェック（自動整形含む）
-bun run build     # フロントエンド本番ビルド
-bun tauri build   # デスクトップアプリリリースビルド
-
-# Rust 検証 (src-tauri/)
-cargo fmt --check
-cargo clippy -- -D warnings
-cargo test
-\`\`\``;
-    dirSummary = `- \`src/\`: フロントエンド UI および \`src/core/tauriCompat.${options.language}\`（非 Tauri モックフォールバック）
-- \`src-tauri/\`: Tauri v2 Rust バックエンド（\`commands/\`, \`services/\`, \`models/\`, \`icons/\`）
-- \`README.md\`: エンドユーザー向けガイド（ビルド時に \`__APP_README_HTML__\` として内蔵）
-- \`.github/workflows/ci.yml\`: 検証・リリース・配布を一元化する単一ワークフロー`;
-  } else if (options.projectType === "bun-lib") {
-    commands = `\`\`\`bash
-bun install
-bun run check     # 型・フォーマットチェック（自動整形含む）
-bun test          # ユニットテスト実行
-\`\`\``;
-    dirSummary = `- \`cli.${options.language}\`: CLI エントリーポイント
-- \`index.${options.language}\`: ライブラリ公開窓口
-- \`src/\`: コア実装モジュール
-- \`tests/\`: Bun 内蔵テスト
-- \`.github/workflows/ci.yml\`: 検証・リリース・公開を一元化する単一ワークフロー`;
-  } else {
-    commands = `\`\`\`bash
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-\`\`\``;
-    dirSummary = `- \`src/lib.rs\`: クレート公開 API およびエラー型
-- \`toolkit-dev.config.json\`: リリース履歴設定
-- \`.github/workflows/ci.yml\`: 検証・リリース・公開を一元化する単一ワークフロー`;
-  }
-
-  const releaseGuide = `日常の開発・修正は \`develop\` ブランチへ統合し、完了後に \`develop\` → \`prime\` の PR を発行します。プレリリース・安定版を問わず、バージョン更新（\`bun run release <patch|minor|major|pre>\`）とリリース処理はすべて司令（人間）が実施します。検証・リリース・公開は単一の \`.github/workflows/ci.yml\` と \`ank-dev ci-release\` に集約しています。`;
-
-  const extraSections: string[] = [];
-  if (isPwaProject(options)) {
-    const dir = staticDir(options);
-    extraSections.push(`## Web / PWA 標準 4 点セット
-
-- **セーフエリア**: \`viewport-fit=cover\` と \`src/pwa.css\` の \`env(safe-area-inset-*)\` で画面端の余白を確保します。
-- **ウィンドウ コントロール オーバーレイ**: \`${dir}/manifest.webmanifest\` の \`display_override\` と \`env(titlebar-area-height)\` でタイトルバー領域と重ならないようにします。
-- **View Transitions**: \`src/core/viewTransition.${options.language}\` の \`runViewTransition\` で画面を切り替えます（非対応環境・動きを減らす設定では即時切替）。
-- **リッチインストール UI**: manifest の \`description\` と \`screenshots\`（wide / narrow）を表示します。\`${dir}/pwa/screenshot-wide.png\`（1280×720）と \`${dir}/pwa/screenshot-narrow.png\`（720×1280）は仮画像のため、実際の画面のスクリーンショットへ差し替えてください。`);
-  }
-  if (
-    options.projectType === "web" &&
-    options.webDeploy === "cloudflare-pages"
-  ) {
-    extraSections.push(`## 配備（Cloudflare Pages）
-
-単一の \`.github/workflows/ci.yml\` 内の \`deploy\` ジョブが次のとおり配備します（本番へは安定版のみ反映）。
-
-| 契機                                   | 配備先                               |
-| :------------------------------------- | :----------------------------------- |
-| プレリリース版の \`prime\` push / タグ   | プレビュー（\`--branch=preview\`）     |
-| 安定版の \`prime\` push / タグ           | 本番（\`--branch=prime\`）             |
-| 手動実行（\`workflow_dispatch\`）        | \`deploy_target\` で指定した配備先     |
-
-初回のみ手動で設定してください。
-
-- Cloudflare Pages にプロジェクト \`${sanitizeSingleLine(options.name)}\` を作成し、本番ブランチを \`prime\` にする
-- GitHub リポジトリの Secrets に \`CLOUDFLARE_API_TOKEN\` と \`CLOUDFLARE_ACCOUNT_ID\` を登録する
-- セキュリティヘッダーは \`${staticDir(options)}/_headers\` で設定します`);
-  }
-  if (hasDownloadSite(options)) {
-    extraSections.push(`## 公式ダウンロードサイト（GitHub Pages）
-
-\`site/\` の静的ページを \`https://${downloadSiteHost(options)}/\` で公開します。安定版の公開時または手動実行（\`deploy_site: true\`）時に単一の \`.github/workflows/ci.yml\` 内の \`deploy-site\` ジョブが配備します。
-
-初回のみ手動で設定してください。
-
-- リポジトリの Settings → Pages で Source を「GitHub Actions」にする
-- DNS に \`${downloadSiteHost(options)}\` の CNAME（\`${sanitizeSingleLine(options.githubOwner).toLowerCase()}.github.io\`）を登録する
-
-Linux 版の実行ファイル名・アイコン名は英字のプロジェクト名（\`${sanitizeSingleLine(options.name)}\`）に固定し、メニュー表示名は \`src-tauri/linux/${sanitizeSingleLine(options.name)}.desktop\` の \`Name\` で設定します。`);
-  }
-
-  return `# ${safeTitle} — 開発ガイド
-
-## 開発コマンド
-
-${commands}
-
-## ディレクトリ構成
-
-${dirSummary}
-
-## リリース運用
-
-${releaseGuide}
-${extraSections.map((section) => `\n${section}\n`).join("")}
-## 関連ドキュメント
-
-- [エンドユーザー向け README](../README.md)
-- [固有コーディング規約](./CODING_STANDARDS.md)
-- [エージェント運用ルール](../AGENTS.md)
 `;
 }
 
@@ -472,18 +320,13 @@ context*.md
 }
 
 /**
- * 共通ドキュメント（`AGENTS.md` / `README.md` / `README/DEVELOPMENT.md` / `README/CODING_STANDARDS.md` / `README/img/overview.svg` / `.gitignore` / `LICENSE`）を生成する
+ * 共通ドキュメント（`AGENTS.md` / `README.md` / `README/img/overview.svg` / `.gitignore` / `LICENSE`）を生成する
  */
 export function generateDocFiles(options: ScaffoldOptions): GeneratedFile[] {
   const files: GeneratedFile[] = [
     { path: ".gitignore", content: buildGitignore(options) },
     { path: "AGENTS.md", content: buildAgentsMd(options) },
     { path: "README.md", content: buildReadmeMd(options) },
-    { path: "README/DEVELOPMENT.md", content: buildDevelopmentMd(options) },
-    {
-      path: "README/CODING_STANDARDS.md",
-      content: buildCodingStandardsMd(options),
-    },
     { path: "README/img/overview.svg", content: buildOverviewSvg(options) },
   ];
 

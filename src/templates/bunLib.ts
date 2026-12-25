@@ -2,182 +2,76 @@
  * Bun ライブラリ／CLI パッケージ向けテンプレート生成
  */
 import { escapeJsString } from "../escape.ts";
-import {
-  DEFAULT_VERSIONS,
-  type GeneratedFile,
-  type ScaffoldOptions,
-} from "../types.ts";
+import { DEFAULT_VERSIONS } from "../types.ts";
+import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
-/**
- * Bun CLI / ライブラリプロジェクト向けのファイル群を生成する
- */
-export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
-  const isTs = options.language === "ts";
-  const ext = isTs ? "ts" : "js";
-  const useTypeCheck = isTs || options.jsCheckJs;
-  const isUnlicensed = options.license === "UNLICENSED";
-
-  const checkCmd = useTypeCheck
-    ? "bun check --no-script && bun fmt"
-    : "bun fmt";
-
-  const devDependencies: Record<string, string> = {
-    "@ankred/toolkit-dev": DEFAULT_VERSIONS.toolkitDev,
-  };
-  if (useTypeCheck) {
-    devDependencies["@types/bun"] = DEFAULT_VERSIONS.bunTypes;
-  }
-
-  const pkg = {
-    name: `@ankred/${options.name}`,
-    appTitle: options.appTitle,
-    private: true,
-    version: options.version,
-    type: "module",
-    description: options.description,
-    main: `./index.${ext}`,
-    ...(isTs ? { types: `./index.${ext}` } : {}),
-    bin: {
-      [options.name]: `cli.${ext}`,
-    },
-    exports: {
-      ".": `./index.${ext}`,
-      "./hello": `./src/hello.${ext}`,
-    },
-    author: {
-      name: "ANKRED",
-      url: "https://ank.red",
-      social: {
-        x: "https://x.com/_ankred",
-        misskey: "https://misskey.io/@Ankred",
-      },
-    },
-    homepage: `https://github.com/${options.githubOwner}/${options.name}`,
-    repository: {
-      type: "git",
-      url: `git+https://github.com/${options.githubOwner}/${options.name}.git`,
-    },
-    bugs: {
-      url: `https://github.com/${options.githubOwner}/${options.name}/issues`,
-    },
-    license: options.license,
-    scripts: {
-      start: `bun run ./cli.${ext}`,
-      check: checkCmd,
-      test: "bun test",
-      changelog: "ank-changelog",
-      release: "ank-release",
-      ...(!isUnlicensed ? { prepublishOnly: "ank-dev assert-stable" } : {}),
-    },
-    toolkitDev: {
-      release: {
-        changelogFile: "README/CHANGELOG.md",
-      },
-    },
-    devDependencies,
-  };
-
-  const files: GeneratedFile[] = [
-    { path: "package.json", content: `${JSON.stringify(pkg, null, 2)}\n` },
-  ];
-
+function buildBunLibTsconfig(
+  isTs: boolean,
+  jsCheckJs: boolean,
+): GeneratedFile | null {
   if (isTs) {
-    const tsconfig = {
-      compilerOptions: {
-        lib: ["ESNext"],
-        target: "ESNext",
-        module: "Preserve",
-        moduleDetection: "force",
-        allowJs: true,
-        types: ["bun"],
-        moduleResolution: "bundler",
-        allowImportingTsExtensions: true,
-        verbatimModuleSyntax: true,
-        noEmit: true,
-        strict: true,
-        skipLibCheck: true,
-        erasableSyntaxOnly: true,
-        noFallthroughCasesInSwitch: true,
-        noUncheckedIndexedAccess: true,
-        noImplicitOverride: true,
-        noUnusedLocals: true,
-        noUnusedParameters: true,
-      },
-    };
-    files.push({
+    return {
       path: "tsconfig.json",
-      content: `${JSON.stringify(tsconfig, null, 2)}\n`,
-    });
-  } else if (options.jsCheckJs) {
-    const tsconfig = {
-      compilerOptions: {
-        lib: ["ESNext"],
-        target: "ESNext",
-        module: "Preserve",
-        moduleDetection: "force",
-        moduleResolution: "bundler",
-        allowJs: true,
-        checkJs: true,
-        noEmit: true,
-        strict: true,
-        skipLibCheck: true,
-        types: ["bun"],
-      },
+      content: `${JSON.stringify(
+        {
+          compilerOptions: {
+            lib: ["ESNext"],
+            target: "ESNext",
+            module: "Preserve",
+            moduleDetection: "force",
+            allowJs: true,
+            types: ["bun"],
+            moduleResolution: "bundler",
+            allowImportingTsExtensions: true,
+            verbatimModuleSyntax: true,
+            noEmit: true,
+            strict: true,
+            skipLibCheck: true,
+            erasableSyntaxOnly: true,
+            noFallthroughCasesInSwitch: true,
+            noUncheckedIndexedAccess: true,
+            noImplicitOverride: true,
+            noUnusedLocals: true,
+            noUnusedParameters: true,
+          },
+        },
+        null,
+        2,
+      )}\n`,
     };
-    files.push({
-      path: "tsconfig.json",
-      content: `${JSON.stringify(tsconfig, null, 2)}\n`,
-    });
   }
-
-  const helloContent = isTs
-    ? `/**
- * 指定した対象へ挨拶メッセージを生成する
- */
-export function formatGreeting(target: string): string {
-  const name = target.trim() || "world";
-  return \`Hello, \${name}!\`;
+  if (jsCheckJs) {
+    return {
+      path: "tsconfig.json",
+      content: `${JSON.stringify(
+        {
+          compilerOptions: {
+            lib: ["ESNext"],
+            target: "ESNext",
+            module: "Preserve",
+            moduleDetection: "force",
+            moduleResolution: "bundler",
+            allowJs: true,
+            checkJs: true,
+            noEmit: true,
+            strict: true,
+            skipLibCheck: true,
+            types: ["bun"],
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    };
+  }
+  return null;
 }
-`
-    : `/**
- * 指定した対象へ挨拶メッセージを生成する
- * @param {string} target
- * @returns {string}
- */
-export function formatGreeting(target) {
-  const name = target.trim() || "world";
-  return \`Hello, \${name}!\`;
-}
-`;
 
-  const indexContent = `export { formatGreeting } from "./src/hello.${ext}";\n`;
-
-  const cliContent = `#!/usr/bin/env bun
-import { formatGreeting } from "./src/hello.${ext}";
-
-const target = Bun.argv[2] ?? ${escapeJsString(options.appTitle)};
-console.log(formatGreeting(target));
-`;
-
-  const escapedNameJs = escapeJsString(options.name);
-  const escapedGreetingJs = escapeJsString(`Hello, ${options.name}!`);
-
-  const testContent = `import { describe, expect, test } from "bun:test";
-import { formatGreeting } from "../src/hello.${ext}";
-
-describe("formatGreeting", () => {
-  test("指定した名前で挨拶文字列を生成する", () => {
-    expect(formatGreeting(${escapedNameJs})).toBe(${escapedGreetingJs});
-    expect(formatGreeting("   ")).toBe("Hello, world!");
-  });
-});
-`;
-
+function buildBunLibCiYml(isUnlicensed: boolean): string {
   const releasePermissions = isUnlicensed
     ? `      contents: write`
     : `      contents: write
       id-token: write`;
-
   const setupNodeStep = isUnlicensed
     ? ""
     : `      - name: Setup Node.js (npm Trusted Publishing)
@@ -186,14 +80,12 @@ describe("formatGreeting", () => {
           node-version: "24"
 
 `;
-
   const releaseStepName = isUnlicensed
     ? "Verify private guard, tag & GitHub Release"
     : "Tag, GitHub Release & npm Publish";
-
   const releaseFlags = isUnlicensed ? "--require-private" : "--npm";
 
-  const ciYml = `name: CI & リリース
+  return `name: CI & リリース
 
 on:
   push:
@@ -282,13 +174,129 @@ ${setupNodeStep}      - name: Install dependencies
           bunx @ankred/toolkit-dev ci-release ${releaseFlags}
           --prerelease "\${{ inputs.prerelease || 'auto' }}"
 `;
+}
+
+/**
+ * Bun CLI / ライブラリプロジェクト向けのファイル群を生成する
+ */
+export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
+  const isTs = options.language === "ts";
+  const ext = isTs ? "ts" : "js";
+  const useTypeCheck = isTs || options.jsCheckJs;
+  const isUnlicensed = options.license === "UNLICENSED";
+
+  const devDependencies: Record<string, string> = {
+    "@ankred/toolkit-dev": DEFAULT_VERSIONS.toolkitDev,
+  };
+  if (useTypeCheck) {
+    devDependencies["@types/bun"] = DEFAULT_VERSIONS.bunTypes;
+  }
+
+  const pkg = {
+    name: `@ankred/${options.name}`,
+    appTitle: options.appTitle,
+    private: true,
+    version: options.version,
+    type: "module",
+    description: options.description,
+    main: `./index.${ext}`,
+    ...(isTs ? { types: `./index.${ext}` } : {}),
+    bin: {
+      [options.name]: `cli.${ext}`,
+    },
+    exports: {
+      ".": `./index.${ext}`,
+      "./hello": `./src/hello.${ext}`,
+    },
+    author: {
+      name: "ANKRED",
+      url: "https://ank.red",
+      social: {
+        x: "https://x.com/_ankred",
+        misskey: "https://misskey.io/@Ankred",
+      },
+    },
+    homepage: `https://github.com/${options.githubOwner}/${options.name}`,
+    repository: {
+      type: "git",
+      url: `git+https://github.com/${options.githubOwner}/${options.name}.git`,
+    },
+    bugs: {
+      url: `https://github.com/${options.githubOwner}/${options.name}/issues`,
+    },
+    license: options.license,
+    scripts: {
+      start: `bun run ./cli.${ext}`,
+      fmt: "ank-fmt",
+      check: "ank-check",
+      test: "bun test",
+      changelog: "ank-changelog",
+      release: "ank-release",
+      ...(!isUnlicensed ? { prepublishOnly: "ank-dev assert-stable" } : {}),
+    },
+    toolkitDev: {
+      release: {
+        changelogFile: "README/CHANGELOG.md",
+      },
+    },
+    devDependencies,
+  };
+
+  const files: GeneratedFile[] = [
+    { path: "package.json", content: `${JSON.stringify(pkg, null, 2)}\n` },
+  ];
+  const tsconfig = buildBunLibTsconfig(isTs, options.jsCheckJs);
+  if (tsconfig) files.push(tsconfig);
+
+  const helloContent = isTs
+    ? `/**
+ * 指定した対象へ挨拶メッセージを生成する
+ */
+export function formatGreeting(target: string): string {
+  const name = target.trim() || "world";
+  return \`Hello, \${name}!\`;
+}
+`
+    : `/**
+ * 指定した対象へ挨拶メッセージを生成する
+ * @param {string} target
+ * @returns {string}
+ */
+export function formatGreeting(target) {
+  const name = target.trim() || "world";
+  return \`Hello, \${name}!\`;
+}
+`;
+
+  const indexContent = `export { formatGreeting } from "./src/hello.${ext}";\n`;
+  const cliContent = `#!/usr/bin/env bun
+import { formatGreeting } from "./src/hello.${ext}";
+
+const target = Bun.argv[2] ?? ${escapeJsString(options.appTitle)};
+console.log(formatGreeting(target));
+`;
+  const escapedNameJs = escapeJsString(options.name);
+  const escapedGreetingJs = escapeJsString(`Hello, ${options.name}!`);
+  const testContent = `import { describe, expect, test } from "bun:test";
+import { formatGreeting } from "../src/hello.${ext}";
+
+describe("formatGreeting", () => {
+  test("指定した名前で挨拶文字列を生成する", () => {
+    expect(formatGreeting(${escapedNameJs})).toBe(${escapedGreetingJs});
+    expect(formatGreeting("   ")).toBe("Hello, world!");
+  });
+});
+`;
 
   files.push(
     { path: `src/hello.${ext}`, content: helloContent },
     { path: `index.${ext}`, content: indexContent },
     { path: `cli.${ext}`, content: cliContent },
     { path: `tests/hello.test.${ext}`, content: testContent },
-    { path: ".github/workflows/ci.yml", content: ciYml },
+    {
+      path: ".github/workflows/ci.yml",
+      content: buildBunLibCiYml(isUnlicensed),
+    },
   );
 
   return files;
