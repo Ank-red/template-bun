@@ -159,6 +159,18 @@ description = "${escapeTomlString(options.description)}"
 
 [dependencies]
 thiserror = "2"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cognitive_complexity = "warn"
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
 `;
 
   const safeDocLine = sanitizeSingleLine(
@@ -179,6 +191,10 @@ pub enum CrateError {
 }
 
 /// 対象名から挨拶メッセージを生成する
+///
+/// # Errors
+///
+/// 入力文字列が空白のみの場合に [\`CrateError::EmptyInput\`] を返す。
 pub fn format_greeting(target: &str) -> Result<String, CrateError> {
     let trimmed = target.trim();
     if trimmed.is_empty() {
@@ -188,6 +204,7 @@ pub fn format_greeting(target: &str) -> Result<String, CrateError> {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
     use super::*;
 

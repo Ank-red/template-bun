@@ -185,15 +185,107 @@ function assertChoice<T extends string>(
   return value as T;
 }
 
+interface CliParseState {
+  overrides: Partial<ScaffoldOptions>;
+  force: boolean;
+  yes: boolean;
+  help: boolean;
+}
+
+function applyBooleanCliFlag(arg: string, state: CliParseState): boolean {
+  switch (arg) {
+    case "--help":
+    case "-h":
+      state.help = true;
+      return true;
+    case "--yes":
+    case "-y":
+      state.yes = true;
+      return true;
+    case "--force":
+      state.force = true;
+      return true;
+    case "--updater":
+      state.overrides.tauriUpdater = true;
+      return true;
+    case "--no-updater":
+      state.overrides.tauriUpdater = false;
+      return true;
+    case "--check-js":
+      state.overrides.jsCheckJs = true;
+      return true;
+    case "--no-check-js":
+      state.overrides.jsCheckJs = false;
+      return true;
+    case "--no-common-docs":
+      state.overrides.useCommonDocs = false;
+      return true;
+    case "--no-git":
+      state.overrides.initGit = false;
+      return true;
+    case "--no-install":
+      state.overrides.installDeps = false;
+      return true;
+    default:
+      return false;
+  }
+}
+
+function applyValueCliOption(
+  flag: string,
+  value: string,
+  overrides: Partial<ScaffoldOptions>,
+): void {
+  switch (flag) {
+    case "--type":
+      overrides.projectType = assertChoice(value, VALID_TYPES, flag);
+      return;
+    case "--lang":
+      overrides.language = assertChoice(value, VALID_LANGS, flag);
+      return;
+    case "--framework":
+      overrides.framework = assertChoice(value, VALID_FRAMEWORKS, flag);
+      return;
+    case "--ui":
+      overrides.ui = assertChoice(value, VALID_UIS, flag);
+      return;
+    case "--deploy":
+      overrides.webDeploy = assertChoice(value, VALID_DEPLOYS, flag);
+      return;
+    case "--identifier":
+      overrides.tauriIdentifier = validateTauriIdentifier(value);
+      return;
+    case "--title":
+      overrides.appTitle = validateSingleLineText(value, "appTitle");
+      return;
+    case "--description":
+      overrides.description = validateSingleLineText(value, "description");
+      return;
+    case "--version":
+      overrides.version = validateVersion(value);
+      return;
+    case "--license":
+      overrides.license = validateLicense(value);
+      return;
+    case "--owner":
+      overrides.githubOwner = validateGithubOwner(value);
+      return;
+    default:
+      throw new Error(`未対応のオプションです: ${flag}`);
+  }
+}
+
 /**
  * CLI 引数をパースして対象ディレクトリとオプション上書き値を抽出する
  */
 export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
-  const overrides: Partial<ScaffoldOptions> = {};
+  const state: CliParseState = {
+    overrides: {},
+    force: false,
+    yes: false,
+    help: false,
+  };
   let targetDir: string | undefined;
-  let force = false;
-  let yes = false;
-  let help = false;
   let endOfOptions = false;
 
   for (let i = 0; i < argv.length; i++) {
@@ -205,47 +297,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         endOfOptions = true;
         continue;
       }
-      if (arg === "--help" || arg === "-h") {
-        help = true;
+      if (applyBooleanCliFlag(arg, state)) {
         continue;
       }
-      if (arg === "--yes" || arg === "-y") {
-        yes = true;
-        continue;
-      }
-      if (arg === "--force") {
-        force = true;
-        continue;
-      }
-      if (arg === "--updater") {
-        overrides.tauriUpdater = true;
-        continue;
-      }
-      if (arg === "--no-updater") {
-        overrides.tauriUpdater = false;
-        continue;
-      }
-      if (arg === "--check-js") {
-        overrides.jsCheckJs = true;
-        continue;
-      }
-      if (arg === "--no-check-js") {
-        overrides.jsCheckJs = false;
-        continue;
-      }
-      if (arg === "--no-common-docs") {
-        overrides.useCommonDocs = false;
-        continue;
-      }
-      if (arg === "--no-git") {
-        overrides.initGit = false;
-        continue;
-      }
-      if (arg === "--no-install") {
-        overrides.installDeps = false;
-        continue;
-      }
-
       if (arg.startsWith("--")) {
         if (!VALUE_OPTIONS.has(arg)) {
           throw new Error(`未対応のオプションです: ${arg}`);
@@ -255,46 +309,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
           throw new Error(`オプション ${arg} の値が指定されていません`);
         }
         i++;
-        switch (arg) {
-          case "--type":
-            overrides.projectType = assertChoice(next, VALID_TYPES, arg);
-            break;
-          case "--lang":
-            overrides.language = assertChoice(next, VALID_LANGS, arg);
-            break;
-          case "--framework":
-            overrides.framework = assertChoice(next, VALID_FRAMEWORKS, arg);
-            break;
-          case "--ui":
-            overrides.ui = assertChoice(next, VALID_UIS, arg);
-            break;
-          case "--deploy":
-            overrides.webDeploy = assertChoice(next, VALID_DEPLOYS, arg);
-            break;
-          case "--identifier":
-            overrides.tauriIdentifier = validateTauriIdentifier(next);
-            break;
-          case "--title":
-            overrides.appTitle = validateSingleLineText(next, "appTitle");
-            break;
-          case "--description":
-            overrides.description = validateSingleLineText(next, "description");
-            break;
-          case "--version":
-            overrides.version = validateVersion(next);
-            break;
-          case "--license":
-            overrides.license = validateLicense(next);
-            break;
-          case "--owner":
-            overrides.githubOwner = validateGithubOwner(next);
-            break;
-          default:
-            throw new Error(`未対応のオプションです: ${arg}`);
-        }
+        applyValueCliOption(arg, next, state.overrides);
         continue;
       }
-
       if (arg.startsWith("-")) {
         throw new Error(`未対応のオプションです: ${arg}`);
       }
@@ -303,15 +320,13 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
     if (hasControlChars(arg)) {
       throw new Error(`出力先ディレクトリに制御文字は使用できません: "${arg}"`);
     }
-
-    if (!targetDir) {
-      targetDir = arg;
-    } else {
+    if (targetDir) {
       throw new Error(`余分な引数です: ${arg}`);
     }
+    targetDir = arg;
   }
 
-  return { targetDir, overrides, force, yes, help };
+  return { targetDir, ...state };
 }
 
 /**

@@ -80,6 +80,18 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cognitive_complexity = "warn"
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
 `;
 }
 
@@ -201,7 +213,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
 ${updaterPluginSetup}        .invoke_handler(tauri::generate_handler![commands::get_app_status])
         .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .unwrap_or_else(|err| {
+            eprintln!("アプリケーションの起動に失敗しました: {err}");
+        });
 }
 `,
     },
@@ -247,6 +261,10 @@ pub struct AppStatus {
 use crate::models::AppStatus;
 
 /// アプリステータスを構築する
+///
+/// # Errors
+///
+/// \`app_name\` が空白のみの場合に [\`AppError::InvalidInput\`] を返す。
 pub fn build_app_status(app_name: &str, version: &str) -> Result<AppStatus, AppError> {
     if app_name.trim().is_empty() {
         return Err(AppError::InvalidInput("app_name が空です".to_string()));
@@ -258,6 +276,7 @@ pub fn build_app_status(app_name: &str, version: &str) -> Result<AppStatus, AppE
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -277,6 +296,10 @@ use crate::models::AppStatus;
 use crate::services;
 
 /// アプリの基本ステータスを取得する薄い窓口コマンド
+///
+/// # Errors
+///
+/// ステータス構築に失敗した場合に [\`AppError\`] を返す。
 #[tauri::command]
 pub fn get_app_status() -> Result<AppStatus, AppError> {
     services::build_app_status("${escapedTitleRust}", env!("CARGO_PKG_VERSION"))
