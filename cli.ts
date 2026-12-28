@@ -28,6 +28,7 @@ function printHelp(): void {
       "  --deploy <cloudflare-pages|ci-only>       Web デプロイ構成",
       "  --identifier <ID>                         Tauri identifier",
       "  --updater / --no-updater                  Tauri Updater の有効/無効",
+      "  --updater-pubkey <PUBKEY>                 Tauri Updater 署名検証用公開鍵",
       "  --check-js / --no-check-js                JS 選択時の checkJs 有効/無効",
       "  --title <TITLE>                           アプリ表示名",
       "  --description <DESC>                      プロジェクト説明",

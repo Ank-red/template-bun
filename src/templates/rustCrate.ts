@@ -18,16 +18,18 @@ function buildRustCrateCiYml(isUnlicensed: boolean): string {
     ? `      - name: Verify private guard, tag & GitHub Release
         env:
           GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
         run: >-
           bunx @ankred/toolkit-dev@latest ci-release --require-private
-          --prerelease "\${{ inputs.prerelease || 'auto' }}"`
+          --prerelease "$INPUT_PRERELEASE"`
     : `      - name: Tag, GitHub Release & crates.io publish check
         id: prepare
         env:
           GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
         run: >-
           bunx @ankred/toolkit-dev@latest ci-release --crates
-          --prerelease "\${{ inputs.prerelease || 'auto' }}"
+          --prerelease "$INPUT_PRERELEASE"
 
       - name: Authenticate with crates.io (OIDC Trusted Publishing)
         id: auth

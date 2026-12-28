@@ -174,9 +174,10 @@ ${setupNodeStep}      - name: Install dependencies
       - name: ${releaseStepName}
         env:
           GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
         run: >-
           bunx @ankred/toolkit-dev ci-release ${releaseFlags}
-          --prerelease "\${{ inputs.prerelease || 'auto' }}"
+          --prerelease "$INPUT_PRERELEASE"
 `;
 }
 

@@ -84,10 +84,47 @@ button {
 }
 `;
 
-function buildTauriCompatFile(isTs: boolean): string {
+function buildTauriRuntimeExportBlock(
+  isTs: boolean,
+  useToolkitUi: boolean,
+): string {
+  if (useToolkitUi) {
+    return `import { isTauriRuntime } from "@ankred/toolkit-ui";\n\nexport { isTauriRuntime };\n`;
+  }
+  if (isTs) {
+    return `/**
+ * 現在の実行環境が Tauri デスクトップ WebView かどうかを判定する
+ */
+export function isTauriRuntime(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "__TAURI_INTERNALS__" in window &&
+    window.__TAURI_INTERNALS__ !== undefined
+  );
+}
+`;
+  }
+  return `/**
+ * 現在の実行環境が Tauri デスクトップ WebView かどうかを判定する
+ * @returns {boolean}
+ */
+export function isTauriRuntime() {
+  return (
+    typeof window !== "undefined" &&
+    "__TAURI_INTERNALS__" in window &&
+    /** @type {{ __TAURI_INTERNALS__?: unknown }} */ (window)
+      .__TAURI_INTERNALS__ !== undefined
+  );
+}
+`;
+}
+
+function buildTauriCompatFile(isTs: boolean, useToolkitUi: boolean): string {
+  const runtimeExport = buildTauriRuntimeExportBlock(isTs, useToolkitUi);
+
   if (isTs) {
     return `import { invoke } from "@tauri-apps/api/core";
-
+${runtimeExport}
 /** Tauri バックエンド（または非 Tauri ブラウザモック）が返すステータス */
 export interface AppRuntimeStatus {
   appName: string;
@@ -98,17 +135,6 @@ export interface AppRuntimeStatus {
 interface RawTauriAppStatus {
   appName: string;
   version: string;
-}
-
-/**
- * 現在の実行環境が Tauri デスクトップ WebView かどうかを判定する
- */
-export function isTauriRuntime(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    "__TAURI_INTERNALS__" in window &&
-    window.__TAURI_INTERNALS__ !== undefined
-  );
 }
 
 /**
@@ -133,23 +159,10 @@ export async function fetchAppStatus(): Promise<AppRuntimeStatus> {
   }
 
   return `import { invoke } from "@tauri-apps/api/core";
-
+${runtimeExport}
 /**
  * @typedef {{ appName: string; version: string; runtime: "tauri" | "browser-mock" }} AppRuntimeStatus
  */
-
-/**
- * 現在の実行環境が Tauri デスクトップ WebView かどうかを判定する
- * @returns {boolean}
- */
-export function isTauriRuntime() {
-  return (
-    typeof window !== "undefined" &&
-    "__TAURI_INTERNALS__" in window &&
-    /** @type {{ __TAURI_INTERNALS__?: unknown }} */ (window)
-      .__TAURI_INTERNALS__ !== undefined
-  );
-}
 
 /**
  * アプリステータスを取得する（非 Tauri ブラウザ検証時は安全なモックへフォールバック）
@@ -195,6 +208,7 @@ function buildFrontendPackageDeps(
   };
 
   if (useBeerCss) {
+    dependencies["@ankred/toolkit-ui"] = DEFAULT_VERSIONS.toolkitUi;
     dependencies["beercss"] = DEFAULT_VERSIONS.beercss;
     dependencies["material-dynamic-colors"] =
       DEFAULT_VERSIONS.materialDynamicColors;
@@ -613,6 +627,50 @@ ${tauriBlock}
 `;
 }
 
+function buildFrontendViteConfigFile(
+  options: ScaffoldOptions,
+  ext: string,
+): GeneratedFile {
+  const isTauri = options.projectType === "tauri";
+  const isSvelte = options.framework === "svelte-vite";
+  const useBeerCss = options.ui === "beercss";
+  const devPort = 5173;
+
+  const toolkitUiViteImport = useBeerCss
+    ? 'import { beerCssFontSanitizerPlugin } from "@ankred/toolkit-ui/vite";\n'
+    : "";
+  const viteImport = isSvelte
+    ? 'import { svelte } from "@sveltejs/vite-plugin-svelte";\n'
+    : "";
+  const vitePluginItems = [
+    ...(useBeerCss ? ["beerCssFontSanitizerPlugin()"] : []),
+    "readmeAssetsPlugin()",
+    ...(isSvelte ? ["svelte()"] : []),
+  ];
+  const vitePlugins = `[${vitePluginItems.join(", ")}]`;
+  const viteServer = isTauri
+    ? `  clearScreen: false,\n  server: {\n    port: ${devPort},\n    strictPort: true,\n    watch: {\n      ignored: ["**/src-tauri/**"],\n    },\n  },`
+    : `  server: {\n    port: ${devPort},\n  },`;
+  const content = `import { createAppDefines, readmeAssetsPlugin } from "@ankred/toolkit-dev/vite";
+${toolkitUiViteImport}${viteImport}import { defineConfig } from "vite";
+import packageJson from "./package.json" with { type: "json" };
+
+export default defineConfig(() => ({
+  plugins: ${vitePlugins},
+  css: {
+    transformer: "lightningcss",
+  },
+  define: createAppDefines({
+    packageJson,
+    includeChangelog: true,
+    includeReadme: true,
+  }),
+${viteServer}
+}));
+`;
+  return { path: `vite.config.${ext}`, content };
+}
+
 /** Web アプリおよび Tauri フロントエンド向けのファイル群を生成する */
 export function generateFrontendFiles(
   options: ScaffoldOptions,
@@ -620,14 +678,12 @@ export function generateFrontendFiles(
   const isTs = options.language === "ts";
   const ext = isTs ? "ts" : "js";
   const isTauri = options.projectType === "tauri";
-  const enableUpdater =
-    isTauri &&
-    options.tauriUpdater &&
-    Boolean(options.tauriUpdaterPubkey?.trim());
+  const enableUpdater = Boolean(
+    isTauri && options.tauriUpdater && options.tauriUpdaterPubkey?.trim(),
+  );
   const isSvelte = options.framework === "svelte-vite";
   const useBeerCss = options.ui === "beercss";
   const useTypeCheck = isTs || options.jsCheckJs;
-  const devPort = 5173;
   const distDir = "dist";
   const mainClass = useBeerCss ? "responsive" : "app-shell";
   const isPwa = isPwaProject(options);
@@ -662,38 +718,13 @@ export function generateFrontendFiles(
   if (isTauri) {
     files.push({
       path: `src/core/tauriCompat.${ext}`,
-      content: buildTauriCompatFile(isTs),
+      content: buildTauriCompatFile(isTs, useBeerCss),
     });
   }
   if (useTypeCheck) {
     files.push(...buildFrontendTsconfigFiles(options, ext));
   }
-
-  const viteImport = isSvelte
-    ? 'import { svelte } from "@sveltejs/vite-plugin-svelte";\n'
-    : "";
-  const vitePlugins = isSvelte ? "[svelte()]" : "[]";
-  const viteServer = isTauri
-    ? `  clearScreen: false,\n  server: {\n    port: ${devPort},\n    strictPort: true,\n    watch: {\n      ignored: ["**/src-tauri/**"],\n    },\n  },`
-    : `  server: {\n    port: ${devPort},\n  },`;
-  const viteConfig = `import { createAppDefines } from "@ankred/toolkit-dev/vite";
-${viteImport}import { defineConfig } from "vite";
-import packageJson from "./package.json" with { type: "json" };
-
-export default defineConfig(() => ({
-  plugins: ${vitePlugins},
-  css: {
-    transformer: "lightningcss",
-  },
-  define: createAppDefines({
-    packageJson,
-    includeChangelog: true,
-    includeReadme: true,
-  }),
-${viteServer}
-}));
-`;
-  files.push({ path: `vite.config.${ext}`, content: viteConfig });
+  files.push(buildFrontendViteConfigFile(options, ext));
 
   const escapedTitleHtml = escapeHtml(sanitizeSingleLine(options.appTitle));
   const styleImport = useBeerCss

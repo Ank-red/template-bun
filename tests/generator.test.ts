@@ -168,6 +168,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(pkg.scripts["release:r"]).toBeUndefined();
     expect(pkg.scripts["tauri"]).toBeUndefined();
     expect(pkg.dependencies["beercss"]).toBeDefined();
+    expect(pkg.dependencies["@ankred/toolkit-ui"]).toBe(
+      DEFAULT_VERSIONS.toolkitUi,
+    );
 
     expect(paths).toContain(".gitattributes");
     expect(paths).toContain("bunfig.toml");
@@ -199,6 +202,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
 
     const viteConfig = getFile(files, "vite.config.ts");
     expect(viteConfig).toContain('transformer: "lightningcss"');
+    expect(viteConfig).toContain("beerCssFontSanitizerPlugin()");
+    expect(viteConfig).toContain("readmeAssetsPlugin()");
     expect(viteConfig).toContain("includeChangelog: true");
     expect(viteConfig).toContain("includeReadme: true");
 
@@ -422,7 +427,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).not.toContain(".github/workflows/deploy-site.yml");
     expect(paths).toContain("src/core/tauriCompat.ts");
     expect(getFile(files, "src/core/tauriCompat.ts")).toContain(
-      "__TAURI_INTERNALS__",
+      "@ankred/toolkit-ui",
     );
     expect(getFile(files, "src/App.svelte")).toContain("fetchAppStatus");
 
@@ -574,14 +579,12 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
   });
 
   test("tauri + updater ON かつ pubkey 指定時は Updater プラグインと設定を完全出力する", () => {
-    const opts = {
-      ...buildDefaultOptions("demo-with-upd", {
-        projectType: "tauri",
-        framework: "svelte-vite",
-        tauriUpdater: true,
-      }),
+    const opts = buildDefaultOptions("demo-with-upd", {
+      projectType: "tauri",
+      framework: "svelte-vite",
+      tauriUpdater: true,
       tauriUpdaterPubkey: "dW50cnVzdGVkIGNvbW1lbnQ6IHB1YmtleQ==",
-    };
+    });
     const files = generateScaffoldFiles(opts);
     assertAllStructuredFilesValid(files);
 
