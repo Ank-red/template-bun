@@ -1,6 +1,4 @@
-/**
- * パストラバーサル防止・既存上書き保護付きの安全なファイル書き出しユーティリティ
- */
+/** パストラバーサル防止・既存上書き保護付きの安全なファイル書き出しユーティリティ */
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -251,9 +249,7 @@ async function writeSingleScaffoldFile(context: {
   }
 }
 
-/**
- * 生成済みファイル配列を出力先ディレクトリへ書き出し、必要な初期セットアップを実行する
- */
+/** 生成済みファイル配列を出力先ディレクトリへ書き出し、必要な初期セットアップを実行する */
 export async function writeScaffold(
   targetDir: string,
   files: readonly GeneratedFile[],

@@ -1,6 +1,4 @@
-/**
- * Bun ライブラリ／CLI パッケージ向けテンプレート生成
- */
+/** Bun ライブラリ／CLI パッケージ向けテンプレート生成 */
 import { escapeJsString } from "../escape.ts";
 import { DEFAULT_VERSIONS } from "../types.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
@@ -15,25 +13,29 @@ function buildBunLibTsconfig(
       content: `${JSON.stringify(
         {
           compilerOptions: {
+            allowImportingTsExtensions: true,
+            allowJs: true,
+            erasableSyntaxOnly: true,
+            forceConsistentCasingInFileNames: true,
             lib: ["ESNext"],
-            target: "ESNext",
             module: "Preserve",
             moduleDetection: "force",
-            allowJs: true,
-            types: ["bun"],
             moduleResolution: "bundler",
-            allowImportingTsExtensions: true,
-            verbatimModuleSyntax: true,
             noEmit: true,
-            strict: true,
-            skipLibCheck: true,
-            erasableSyntaxOnly: true,
             noFallthroughCasesInSwitch: true,
-            noUncheckedIndexedAccess: true,
             noImplicitOverride: true,
+            noPropertyAccessFromIndexSignature: true,
+            noUncheckedIndexedAccess: true,
+            noUncheckedSideEffectImports: true,
             noUnusedLocals: true,
             noUnusedParameters: true,
+            skipLibCheck: true,
+            strict: true,
+            target: "ESNext",
+            types: ["bun"],
+            verbatimModuleSyntax: true,
           },
+          exclude: [".worktrees", "dist", "node_modules"],
         },
         null,
         2,
@@ -46,18 +48,20 @@ function buildBunLibTsconfig(
       content: `${JSON.stringify(
         {
           compilerOptions: {
+            allowJs: true,
+            checkJs: true,
+            forceConsistentCasingInFileNames: true,
             lib: ["ESNext"],
-            target: "ESNext",
             module: "Preserve",
             moduleDetection: "force",
             moduleResolution: "bundler",
-            allowJs: true,
-            checkJs: true,
             noEmit: true,
-            strict: true,
             skipLibCheck: true,
+            strict: true,
+            target: "ESNext",
             types: ["bun"],
           },
+          exclude: [".worktrees", "dist", "node_modules"],
         },
         null,
         2,
@@ -176,9 +180,7 @@ ${setupNodeStep}      - name: Install dependencies
 `;
 }
 
-/**
- * Bun CLI / ライブラリプロジェクト向けのファイル群を生成する
- */
+/** Bun CLI / ライブラリプロジェクト向けのファイル群を生成する */
 export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
   const isTs = options.language === "ts";
   const ext = isTs ? "ts" : "js";
@@ -191,6 +193,7 @@ export function generateBunLibFiles(options: ScaffoldOptions): GeneratedFile[] {
   if (useTypeCheck) {
     devDependencies["@types/bun"] = DEFAULT_VERSIONS.bunTypes;
   }
+  devDependencies["knip"] = DEFAULT_VERSIONS.knip;
 
   const pkg = {
     name: `@ankred/${options.name}`,
@@ -288,7 +291,18 @@ describe("formatGreeting", () => {
 });
 `;
 
+  const knipConfig = {
+    $schema: "https://unpkg.com/knip@6/schema.json",
+    entry: [`tests/**/*.test.${ext}`],
+    project: [`src/**/*.${ext}`, `tests/**/*.${ext}`],
+    ignoreExportsUsedInFile: {
+      interface: true,
+      type: true,
+    },
+  };
+
   files.push(
+    { path: "knip.json", content: `${JSON.stringify(knipConfig, null, 2)}\n` },
     { path: `src/hello.${ext}`, content: helloContent },
     { path: `index.${ext}`, content: indexContent },
     { path: `cli.${ext}`, content: cliContent },

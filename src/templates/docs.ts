@@ -1,6 +1,4 @@
-/**
- * README / AGENTS.md / LICENSE ドキュメント群のテンプレート生成
- */
+/** README / AGENTS.md / LICENSE ドキュメント群のテンプレート生成 */
 import { escapeHtml, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 import { downloadSiteHost, hasDownloadSite } from "./downloadSite.ts";
@@ -319,16 +317,53 @@ context*.md
   return `${lines.join("\n")}\n`;
 }
 
+/** 標準の `.gitattributes` 改行・バイナリ属性定義 */
+const DEFAULT_GITATTRIBUTES = `* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+`;
+
+/** Bun 1.5 標準フォーマッタ・自動ソート設定（`bunfig.toml`） */
+const DEFAULT_BUNFIG_TOML = `[fmt]
+sortPackageJson = true
+jsdoc = true
+ignorePatterns = ["node_modules/**", "dist*/**", "README/CHANGELOG.md"]
+
+[fmt.sortImports]
+newlinesBetween = false
+`;
+
 /**
- * 共通ドキュメント（`AGENTS.md` / `README.md` / `README/img/overview.svg` / `.gitignore` / `LICENSE`）を生成する
+ * 共通ドキュメント（`AGENTS.md` / `README.md` / `README/img/overview.svg` / `.gitignore`
+ * / `.gitattributes` / `bunfig.toml` / `LICENSE`）を生成する
  */
 export function generateDocFiles(options: ScaffoldOptions): GeneratedFile[] {
   const files: GeneratedFile[] = [
+    { path: ".gitattributes", content: DEFAULT_GITATTRIBUTES },
     { path: ".gitignore", content: buildGitignore(options) },
     { path: "AGENTS.md", content: buildAgentsMd(options) },
     { path: "README.md", content: buildReadmeMd(options) },
     { path: "README/img/overview.svg", content: buildOverviewSvg(options) },
   ];
+
+  if (options.projectType !== "rust-crate") {
+    files.push({ path: "bunfig.toml", content: DEFAULT_BUNFIG_TOML });
+  }
 
   if (options.license === "GPL-3.0-only") {
     files.push({ path: "LICENSE", content: GPL3_LICENSE_TEXT });

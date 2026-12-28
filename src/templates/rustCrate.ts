@@ -1,6 +1,4 @@
-/**
- * Rust クレート（`Cargo.toml` / `lib.rs` / テスト構成）テンプレート生成
- */
+/** Rust クレート（`Cargo.toml` / `lib.rs` / テスト構成）テンプレート生成 */
 import {
   escapeRustString,
   escapeTomlString,
@@ -8,6 +6,7 @@ import {
 } from "../escape.ts";
 import { DEFAULT_VERSIONS, toRustCrateIdent } from "../types.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
+import { DEFAULT_CLIPPY_TOML, DEFAULT_RUSTFMT_TOML } from "./tauri.ts";
 
 function buildRustCrateCiYml(isUnlicensed: boolean): string {
   const releasePermissions = isUnlicensed
@@ -133,9 +132,7 @@ ${releaseSteps}
 `;
 }
 
-/**
- * Pure Rust ライブラリクレート向けのファイル群を生成する
- */
+/** Pure Rust ライブラリクレート向けのファイル群を生成する */
 export function generateRustCrateFiles(
   options: ScaffoldOptions,
 ): GeneratedFile[] {
@@ -162,15 +159,17 @@ thiserror = "2"
 
 [lints.rust]
 unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
-cognitive_complexity = "warn"
-unwrap_used = "deny"
-expect_used = "deny"
 dbg_macro = "deny"
+expect_used = "deny"
 todo = "deny"
 unimplemented = "deny"
+unwrap_used = "deny"
+cognitive_complexity = "warn"
+undocumented_unsafe_blocks = "warn"
 `;
 
   const safeDocLine = sanitizeSingleLine(
@@ -234,6 +233,8 @@ mod tests {
 
   return [
     { path: "Cargo.toml", content: cargoToml },
+    { path: "rustfmt.toml", content: DEFAULT_RUSTFMT_TOML },
+    { path: "clippy.toml", content: DEFAULT_CLIPPY_TOML },
     { path: "src/lib.rs", content: libRs },
     { path: "toolkit-dev.config.json", content: toolkitDevConfig },
     {

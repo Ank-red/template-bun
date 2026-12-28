@@ -1,7 +1,5 @@
 #!/usr/bin/env bun
-/**
- * ANKRED 対話型プロジェクトスキャフォールド CLI (`ank-create` / `create-ankred`)
- */
+/** ANKRED 対話型プロジェクトスキャフォールド CLI (`ank-create` / `create-ankred`) */
 
 import path from "node:path";
 import { generateScaffoldFiles } from "./src/generator.ts";

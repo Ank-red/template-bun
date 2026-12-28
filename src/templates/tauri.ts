@@ -1,6 +1,4 @@
-/**
- * Tauri v2 デスクトップアプリ（Rust 側・設定・能力定義）テンプレート生成
- */
+/** Tauri v2 デスクトップアプリ（Rust 側・設定・能力定義）テンプレート生成 */
 import {
   escapeRustString,
   escapeTomlString,
@@ -32,6 +30,32 @@ Terminal=false
 Categories=Utility;
 `;
 }
+
+/** Rust 2024 標準フォーマッタ設定（`rustfmt.toml`） */
+export const DEFAULT_RUSTFMT_TOML = `edition = "2024"
+style_edition = "2024"
+newline_style = "Unix"
+reorder_imports = true
+reorder_modules = true
+use_field_init_shorthand = true
+use_try_shorthand = true
+`;
+
+/** Clippy 標準設定（`clippy.toml`） */
+export const DEFAULT_CLIPPY_TOML = `allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+doc-valid-idents = [
+  "GitHub",
+  "JavaScript",
+  "OpenVR",
+  "SteamVR",
+  "Tauri",
+  "TypeScript",
+  "WebView",
+  "WebView2",
+  "..",
+]
+`;
 
 /** Tauri v2 アプリ向けの既定最小権限 CSP */
 export const DEFAULT_TAURI_CSP =
@@ -68,11 +92,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
-${updaterDeps}serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "2"
+${updaterDeps}thiserror = "2"
 
 [profile.release]
 codegen-units = 1
@@ -83,15 +107,17 @@ strip = true
 
 [lints.rust]
 unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
-cognitive_complexity = "warn"
-unwrap_used = "deny"
-expect_used = "deny"
 dbg_macro = "deny"
+expect_used = "deny"
 todo = "deny"
 unimplemented = "deny"
+unwrap_used = "deny"
+cognitive_complexity = "warn"
+undocumented_unsafe_blocks = "warn"
 `;
 }
 
@@ -159,7 +185,7 @@ function buildTauriConf(
     },
   };
   if (enableUpdater) {
-    tauriConf.plugins = {
+    tauriConf["plugins"] = {
       updater: {
         pubkey: trimmedPubkey,
         endpoints: [
@@ -612,9 +638,7 @@ ${buildTauriBuildJob(enableUpdater)}
 ${withSite ? buildTauriDeploySiteJob() : ""}`;
 }
 
-/**
- * Tauri v2 バックエンド（`src-tauri/`）・既定アイコン・CI・統一リリースワークフローを生成する
- */
+/** Tauri v2 バックエンド（`src-tauri/`）・既定アイコン・CI・統一リリースワークフローを生成する */
 export function generateTauriFiles(options: ScaffoldOptions): GeneratedFile[] {
   const libIdent = `${toRustCrateIdent(options.name)}_lib`;
   const trimmedPubkey = options.tauriUpdaterPubkey?.trim() ?? "";
@@ -633,6 +657,8 @@ export function generateTauriFiles(options: ScaffoldOptions): GeneratedFile[] {
 
   return [
     { path: "src-tauri/.gitignore", content: "/target\n" },
+    { path: "src-tauri/rustfmt.toml", content: DEFAULT_RUSTFMT_TOML },
+    { path: "src-tauri/clippy.toml", content: DEFAULT_CLIPPY_TOML },
     {
       path: "src-tauri/Cargo.toml",
       content: buildTauriCargoToml(options, libIdent, enableUpdater),

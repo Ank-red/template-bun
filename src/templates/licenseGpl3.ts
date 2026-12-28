@@ -1,6 +1,4 @@
-/**
- * GNU General Public License v3.0 (`GPL-3.0-only`) 全文テンプレート
- */
+/** GNU General Public License v3.0 (`GPL-3.0-only`) 全文テンプレート */
 export const GPL3_LICENSE_TEXT = `                    GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 

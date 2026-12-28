@@ -151,22 +151,42 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       misskey: "https://misskey.io/@Ankred",
     });
     expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.5.1");
+    expect(pkg.devDependencies["knip"]).toBe("^6.58.0");
     expect(pkg.devDependencies["@typescript/native"]).toBeUndefined();
-    expect(pkg.scripts.dev).toBe("bun --bun vite");
-    expect(pkg.scripts.build).toBe("bun --bun vite build");
-    expect(pkg.scripts.preview).toBe("bun --bun vite preview");
+    expect(pkg.scripts["dev"]).toBe("bun --bun vite");
+    expect(pkg.scripts["build"]).toBe("bun --bun vite build");
+    expect(pkg.scripts["preview"]).toBe("bun --bun vite preview");
     expect(pkg.scripts["check:svelte"]).toBeUndefined();
-    expect(pkg.scripts.fmt).toBe("ank-fmt");
-    expect(pkg.scripts.check).toBe("ank-check");
-    expect(pkg.scripts.update).toBeUndefined();
-    expect(pkg.scripts.release).toBe("ank-release");
+    expect(pkg.scripts["fmt"]).toBe("ank-fmt");
+    expect(pkg.scripts["check"]).toBe("ank-check");
+    expect(pkg.scripts["update"]).toBeUndefined();
+    expect(pkg.scripts["release"]).toBe("ank-release");
     expect(pkg.scripts["release:pre"]).toBeUndefined();
     expect(pkg.scripts["release:patch"]).toBeUndefined();
     expect(pkg.scripts["release:minor"]).toBeUndefined();
     expect(pkg.scripts["release:major"]).toBeUndefined();
     expect(pkg.scripts["release:r"]).toBeUndefined();
-    expect(pkg.scripts.tauri).toBeUndefined();
-    expect(pkg.dependencies.beercss).toBeDefined();
+    expect(pkg.scripts["tauri"]).toBeUndefined();
+    expect(pkg.dependencies["beercss"]).toBeDefined();
+
+    expect(paths).toContain(".gitattributes");
+    expect(paths).toContain("bunfig.toml");
+    expect(paths).toContain("knip.json");
+    expect(getFile(files, "bunfig.toml")).toContain("sortPackageJson = true");
+    expect(getFile(files, "bunfig.toml")).toContain("newlinesBetween = false");
+
+    const webTsConfig = JSON.parse(getFile(files, "tsconfig.json")) as {
+      compilerOptions: Record<string, unknown>;
+    };
+    expect(
+      webTsConfig.compilerOptions["noPropertyAccessFromIndexSignature"],
+    ).toBe(true);
+    expect(webTsConfig.compilerOptions["noUncheckedSideEffectImports"]).toBe(
+      true,
+    );
+    expect(
+      webTsConfig.compilerOptions["forceConsistentCasingInFileNames"],
+    ).toBe(true);
 
     const appDts = getFile(files, "src/app.d.ts");
     expect(appDts).toContain('/// <reference types="svelte" />');
@@ -178,6 +198,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(appDts).not.toContain("const __APP_CHANGELOG__:");
 
     const viteConfig = getFile(files, "vite.config.ts");
+    expect(viteConfig).toContain('transformer: "lightningcss"');
     expect(viteConfig).toContain("includeChangelog: true");
     expect(viteConfig).toContain("includeReadme: true");
 
@@ -230,10 +251,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const pkg = JSON.parse(getFile(files, "package.json")) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts.dev).toBe("bun --bun vite");
+    expect(pkg.scripts["dev"]).toBe("bun --bun vite");
     expect(pkg.scripts["check:svelte"]).toBeUndefined();
-    expect(pkg.scripts.fmt).toBe("ank-fmt");
-    expect(pkg.scripts.check).toBe("ank-check");
+    expect(pkg.scripts["fmt"]).toBe("ank-fmt");
+    expect(pkg.scripts["check"]).toBe("ank-check");
 
     const wranglerToml = getFile(files, "wrangler.toml");
     expect(wranglerToml).toContain('pages_build_output_dir = "./dist"');
@@ -346,8 +367,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const pkg = JSON.parse(getFile(jsNoCheckFiles, "package.json")) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts.fmt).toBe("ank-fmt");
-    expect(pkg.scripts.check).toBe("ank-check");
+    expect(pkg.scripts["fmt"]).toBe("ank-fmt");
+    expect(pkg.scripts["check"]).toBe("ank-check");
   });
 
   test("web + svelte-vite + js (checkJs 有効) で @tsconfig/svelte と src/app.d.ts が生成される", () => {
@@ -411,11 +432,22 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       scripts: Record<string, string>;
     };
     expect(pkg.dependencies["@tauri-apps/plugin-updater"]).toBeUndefined();
-    expect(pkg.scripts.tauri).toBeUndefined();
-    expect(pkg.scripts.dev).toBe("bun --bun vite");
+    expect(pkg.scripts["tauri"]).toBeUndefined();
+    expect(pkg.scripts["dev"]).toBe("bun --bun vite");
+
+    expect(paths).toContain("src-tauri/rustfmt.toml");
+    expect(paths).toContain("src-tauri/clippy.toml");
+    expect(getFile(files, "src-tauri/rustfmt.toml")).toContain(
+      'style_edition = "2024"',
+    );
+    expect(getFile(files, "src-tauri/clippy.toml")).toContain(
+      "allow-unwrap-in-tests = true",
+    );
 
     const cargoToml = getFile(files, "src-tauri/Cargo.toml");
     expect(cargoToml).not.toContain("tauri-plugin-updater");
+    expect(cargoToml).toContain('unsafe_op_in_unsafe_fn = "deny"');
+    expect(cargoToml).toContain('undocumented_unsafe_blocks = "warn"');
 
     const tauriConf = JSON.parse(
       getFile(files, "src-tauri/tauri.conf.json"),
@@ -538,7 +570,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const tauriActionStep = parsedCiYml.jobs["build-tauri"]?.steps?.find((s) =>
       s.uses?.startsWith("tauri-apps/tauri-action"),
     );
-    expect(tauriActionStep?.with?.includeUpdaterJson).toBe(false);
+    expect(tauriActionStep?.with?.["includeUpdaterJson"]).toBe(false);
   });
 
   test("tauri + updater ON かつ pubkey 指定時は Updater プラグインと設定を完全出力する", () => {
@@ -580,7 +612,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const tauriActionStep = ciParsed.jobs["build-tauri"].steps.find((s) =>
       s.uses?.startsWith("tauri-apps/tauri-action"),
     );
-    expect(tauriActionStep?.with?.includeUpdaterJson).toBe(true);
+    expect(tauriActionStep?.with?.["includeUpdaterJson"]).toBe(true);
   });
 
   test("bun-lib (ts / js+checkJs) は jsconfig.json ではなく tsconfig.json を出力し自動プレリリース対応となる", () => {
@@ -592,6 +624,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     );
     assertAllStructuredFilesValid(tsFiles);
     expect(tsFiles.map((f) => f.path)).toContain("tsconfig.json");
+    expect(tsFiles.map((f) => f.path)).toContain("knip.json");
+    expect(tsFiles.map((f) => f.path)).toContain("bunfig.toml");
+    expect(tsFiles.map((f) => f.path)).toContain(".gitattributes");
     expect(tsFiles.map((f) => f.path)).toContain("tests/hello.test.ts");
 
     const tsPkg = JSON.parse(getFile(tsFiles, "package.json")) as {
@@ -599,9 +634,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       scripts: Record<string, string>;
     };
     expect(tsPkg.bin["demo-lib"]).toBe("cli.ts");
-    expect(tsPkg.scripts.prepublishOnly).toContain("ank-dev assert-stable");
-    expect(tsPkg.scripts.release).toBe("ank-release");
-    expect(tsPkg.scripts.update).toBeUndefined();
+    expect(tsPkg.scripts["prepublishOnly"]).toContain("ank-dev assert-stable");
+    expect(tsPkg.scripts["release"]).toBe("ank-release");
+    expect(tsPkg.scripts["update"]).toBeUndefined();
     expect(tsPkg.scripts["release:pre"]).toBeUndefined();
 
     expect(tsFiles.map((f) => f.path)).not.toContain(
@@ -660,6 +695,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
 
     const paths = files.map((f) => f.path);
     expect(paths).toContain("Cargo.toml");
+    expect(paths).toContain("rustfmt.toml");
+    expect(paths).toContain("clippy.toml");
+    expect(paths).toContain(".gitattributes");
+    expect(paths).not.toContain("bunfig.toml");
     expect(paths).toContain("src/lib.rs");
     expect(paths).toContain(".github/workflows/ci.yml");
     expect(paths).not.toContain(".github/workflows/release.yml");
@@ -862,7 +901,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         const pkg = JSON.parse(getFile(files, "package.json")) as {
           scripts: Record<string, string>;
         };
-        expect(pkg.scripts.prepublishOnly).toBeUndefined();
+        expect(pkg.scripts["prepublishOnly"]).toBeUndefined();
       }
       if (projectType === "tauri") {
         expect(ciYml).toContain("ci-release --draft --require-private");
@@ -922,9 +961,9 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(selfPkg.bin["ank-create"]).toBe("cli.ts");
     expect(selfPkg.bin["create-ankred"]).toBe("cli.ts");
     expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toMatch(/^\^1\./);
-    expect(selfPkg.scripts.release).toBe("ank-release");
+    expect(selfPkg.scripts["release"]).toBe("ank-release");
     expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.5.1");
-    expect(DEFAULT_VERSIONS.toolkitUi).toBe("^1.3.0");
+    expect(DEFAULT_VERSIONS.toolkitUi).toBe("^1.3.1");
     expect(DEFAULT_VERSIONS.toolkitVr).toBe("2.2.1");
 
     const selfGitignore = await Bun.file(
@@ -1048,10 +1087,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
           toolkitDev: Record<string, unknown>;
           devDependencies: Record<string, string>;
         };
-        expect(pkg.scripts.context).toBeUndefined();
-        expect(pkg.toolkitDev.context).toBeUndefined();
-        expect(pkg.scripts.update).toBeUndefined();
-        expect(pkg.scripts.release).toBe("ank-release");
+        expect(pkg.scripts["context"]).toBeUndefined();
+        expect(pkg.toolkitDev["context"]).toBeUndefined();
+        expect(pkg.scripts["update"]).toBeUndefined();
+        expect(pkg.scripts["release"]).toBe("ank-release");
         expect(pkg.scripts["release:pre"]).toBeUndefined();
         expect(pkg.scripts["release:patch"]).toBeUndefined();
         expect(pkg.scripts["release:minor"]).toBeUndefined();
@@ -1190,7 +1229,7 @@ describe("generateScaffoldFiles: Web / PWA 標準 4 点セットと出荷配備"
       "preview",
       "production",
     ]);
-    expect(wf.jobs.release.outputs?.deploy_target).toBe(
+    expect(wf.jobs.release.outputs?.["deploy_target"]).toBe(
       "${{ steps.release.outputs.deploy_target }}",
     );
     expect(yml).toContain('ci-release --prerelease "$INPUT_PRERELEASE"');

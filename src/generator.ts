@@ -1,6 +1,4 @@
-/**
- * 選択されたプロジェクト種別に応じて生成ファイル一式を統合するジェネレータ
- */
+/** 選択されたプロジェクト種別に応じて生成ファイル一式を統合するジェネレータ */
 import { generateBunLibFiles } from "./templates/bunLib.ts";
 import { generateDocFiles } from "./templates/docs.ts";
 import { generateFrontendFiles } from "./templates/frontend.ts";
@@ -8,9 +6,7 @@ import { generateRustCrateFiles } from "./templates/rustCrate.ts";
 import { generateTauriFiles } from "./templates/tauri.ts";
 import type { GeneratedFile, ScaffoldOptions } from "./types.ts";
 
-/**
- * `ScaffoldOptions` に応じて生成対象ファイル一覧を副作用なしで組み立てる
- */
+/** `ScaffoldOptions` に応じて生成対象ファイル一覧を副作用なしで組み立てる */
 export function generateScaffoldFiles(
   options: ScaffoldOptions,
 ): GeneratedFile[] {

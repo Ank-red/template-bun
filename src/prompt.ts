@@ -1,6 +1,4 @@
-/**
- * `ank-create` 対話プロンプト・CLI 引数パース・入力バリデーション
- */
+/** `ank-create` 対話プロンプト・CLI 引数パース・入力バリデーション */
 import path from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
@@ -275,9 +273,7 @@ function applyValueCliOption(
   }
 }
 
-/**
- * CLI 引数をパースして対象ディレクトリとオプション上書き値を抽出する
- */
+/** CLI 引数をパースして対象ディレクトリとオプション上書き値を抽出する */
 export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   const state: CliParseState = {
     overrides: {},
@@ -329,9 +325,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   return { targetDir, ...state };
 }
 
-/**
- * プロジェクト名と任意の上書き値から既定の `ScaffoldOptions` を構築する
- */
+/** プロジェクト名と任意の上書き値から既定の `ScaffoldOptions` を構築する */
 export function buildDefaultOptions(
   rawName: string,
   overrides: Partial<ScaffoldOptions> = {},
@@ -620,9 +614,7 @@ function printScaffoldSummary(
   );
 }
 
-/**
- * 日本語の対話型ウィザードを実行し、出力先ディレクトリと確定済み `ScaffoldOptions` を返す
- */
+/** 日本語の対話型ウィザードを実行し、出力先ディレクトリと確定済み `ScaffoldOptions` を返す */
 export async function runInteractiveWizard(
   initial: ParsedCliArgs,
 ): Promise<{ targetDir: string; options: ScaffoldOptions }> {
