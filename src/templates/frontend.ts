@@ -1,6 +1,4 @@
-/**
- * SvelteKit / Vite + BeerCSS フロントエンドプロジェクトのテンプレート生成
- */
+/** SvelteKit / Vite + BeerCSS フロントエンドプロジェクトのテンプレート生成 */
 import { escapeHtml, escapeJsString, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 import { DEFAULT_VERSIONS } from "../types.ts";
@@ -22,9 +20,9 @@ export const DEFAULT_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" view
 
 const MINIMAL_APP_CSS = `:root {
   --app-gutter: 1.5rem;
-  color-scheme: light dark;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.6;
+  color-scheme: light dark;
 }
 
 * {
@@ -37,10 +35,10 @@ body {
 }
 
 .app-shell {
-  max-width: 56rem;
-  margin: 0 auto;
   display: grid;
   gap: 1.5rem;
+  max-width: 56rem;
+  margin: 0 auto;
 }
 
 .app-header {
@@ -56,11 +54,11 @@ body {
 }
 
 button {
-  font: inherit;
   padding: 0.55rem 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid currentColor;
+  font: inherit;
   background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
   cursor: pointer;
 }
 
@@ -71,8 +69,8 @@ button {
 
 .guide-card {
   padding: 1.25rem;
-  border-radius: 0.75rem;
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0.75rem;
 }
 
 .guide-toc ul {
@@ -192,11 +190,12 @@ function buildFrontendPackageDeps(
   const dependencies: Record<string, string> = {};
   const devDependencies: Record<string, string> = {
     "@ankred/toolkit-dev": DEFAULT_VERSIONS.toolkitDev,
+    knip: DEFAULT_VERSIONS.knip,
     vite: DEFAULT_VERSIONS.vite,
   };
 
   if (useBeerCss) {
-    dependencies.beercss = DEFAULT_VERSIONS.beercss;
+    dependencies["beercss"] = DEFAULT_VERSIONS.beercss;
     dependencies["material-dynamic-colors"] =
       DEFAULT_VERSIONS.materialDynamicColors;
   }
@@ -213,7 +212,7 @@ function buildFrontendPackageDeps(
     devDependencies["@tauri-apps/cli"] = DEFAULT_VERSIONS.tauriCli;
   }
   if (isSvelte) {
-    devDependencies.svelte = DEFAULT_VERSIONS.svelte;
+    devDependencies["svelte"] = DEFAULT_VERSIONS.svelte;
     devDependencies["@sveltejs/vite-plugin-svelte"] =
       DEFAULT_VERSIONS.vitePluginSvelte;
     if (useTypeCheck) {
@@ -224,13 +223,13 @@ function buildFrontendPackageDeps(
   if (useTypeCheck) {
     devDependencies["@types/bun"] = DEFAULT_VERSIONS.bunTypes;
     devDependencies["@types/node"] = DEFAULT_VERSIONS.nodeTypes;
-    devDependencies.typescript = DEFAULT_VERSIONS.typescript;
+    devDependencies["typescript"] = DEFAULT_VERSIONS.typescript;
   }
   if (
     options.projectType === "web" &&
     options.webDeploy === "cloudflare-pages"
   ) {
-    devDependencies.wrangler = DEFAULT_VERSIONS.wrangler;
+    devDependencies["wrangler"] = DEFAULT_VERSIONS.wrangler;
   }
   return { dependencies, devDependencies };
 }
@@ -256,7 +255,7 @@ function buildFrontendPackageJson(
     release: { changelogFile: "README/CHANGELOG.md" },
   };
   if (options.projectType === "tauri") {
-    toolkitDev.releaseNotes = {
+    toolkitDev["releaseNotes"] = {
       intro: `${options.appTitle} のリリースです。`,
     };
   }
@@ -298,36 +297,49 @@ function buildFrontendTsconfigFiles(
   const isSvelte = options.framework === "svelte-vite";
   const isTauri = options.projectType === "tauri";
   const useBeerCss = options.ui === "beercss";
+  const typesList = [
+    "bun",
+    "node",
+    ...(isSvelte ? ["svelte"] : []),
+    "vite/client",
+  ];
+  const includeList = [
+    "src/**/*.d.ts",
+    "src/**/*.js",
+    ...(isSvelte ? ["src/**/*.svelte"] : []),
+    "src/**/*.ts",
+    `vite.config.${ext}`,
+  ];
   const tsconfig = {
     ...(isSvelte ? { extends: "@tsconfig/svelte/tsconfig.json" } : {}),
     compilerOptions: {
-      target: "ES2023",
-      lib: ["ES2023", "DOM", "DOM.Iterable"],
-      module: "ESNext",
-      moduleResolution: "bundler",
-      types: [...(isSvelte ? ["svelte"] : []), "vite/client", "bun", "node"],
       allowArbitraryExtensions: true,
       allowImportingTsExtensions: true,
       allowJs: true,
       checkJs: true,
       erasableSyntaxOnly: true,
+      forceConsistentCasingInFileNames: true,
+      lib: ["ES2023", "DOM", "DOM.Iterable"],
+      module: "ESNext",
       moduleDetection: "force",
+      moduleResolution: "bundler",
       noEmit: true,
       noFallthroughCasesInSwitch: true,
+      noImplicitOverride: true,
+      noPropertyAccessFromIndexSignature: true,
+      noUncheckedIndexedAccess: true,
+      noUncheckedSideEffectImports: true,
       noUnusedLocals: true,
       noUnusedParameters: true,
       resolveJsonModule: true,
       skipLibCheck: true,
       strict: true,
+      target: "ES2023",
+      types: typesList,
       verbatimModuleSyntax: true,
     },
-    include: [
-      "src/**/*.ts",
-      "src/**/*.js",
-      "src/**/*.d.ts",
-      ...(isSvelte ? ["src/**/*.svelte"] : []),
-      `vite.config.${ext}`,
-    ],
+    include: includeList,
+    exclude: [".worktrees", "dist", "node_modules"],
   };
   const svelteRef = isSvelte ? '/// <reference types="svelte" />\n' : "";
   const beerRef = useBeerCss ? '\nimport type {} from "beercss";\n' : "";
@@ -601,9 +613,7 @@ ${tauriBlock}
 `;
 }
 
-/**
- * Web アプリおよび Tauri フロントエンド向けのファイル群を生成する
- */
+/** Web アプリおよび Tauri フロントエンド向けのファイル群を生成する */
 export function generateFrontendFiles(
   options: ScaffoldOptions,
 ): GeneratedFile[] {
@@ -628,8 +638,21 @@ export function generateFrontendFiles(
   const pwaCssImport = isPwa ? `import "./pwa.css";\n` : "";
   const pkg = buildFrontendPackageJson(options, enableUpdater);
 
+  const knipConfig = {
+    $schema: "https://unpkg.com/knip@6/schema.json",
+    entry: [`src/main.${ext}`],
+    project: isSvelte
+      ? ["src/**/*.svelte", `src/**/*.${ext}`]
+      : [`src/**/*.${ext}`],
+    ignoreExportsUsedInFile: {
+      interface: true,
+      type: true,
+    },
+  };
+
   const files: GeneratedFile[] = [
     { path: "package.json", content: `${JSON.stringify(pkg, null, 2)}\n` },
+    { path: "knip.json", content: `${JSON.stringify(knipConfig, null, 2)}\n` },
     { path: "public/favicon.svg", content: DEFAULT_FAVICON_SVG },
   ];
   if (!useBeerCss) {
@@ -659,6 +682,9 @@ import packageJson from "./package.json" with { type: "json" };
 
 export default defineConfig(() => ({
   plugins: ${vitePlugins},
+  css: {
+    transformer: "lightningcss",
+  },
   define: createAppDefines({
     packageJson,
     includeChangelog: true,

@@ -1,6 +1,4 @@
-/**
- * PWA マニフェスト・Service Worker・アイコン生成テンプレート
- */
+/** PWA マニフェスト・Service Worker・アイコン生成テンプレート */
 import { escapeHtml, sanitizeSingleLine } from "../escape.ts";
 import { generateDefaultPwaImages, PWA_IMAGE_SIZES } from "../tauriIcons.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
@@ -8,22 +6,19 @@ import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 /** PWA の背景色・テーマ色（既定アイコンの地色） */
 const PWA_THEME_COLOR = "#111318";
 
-/**
- * Web / PWA 標準 4 点セットの対象（Web アプリのみ）かを判定する
- */
+/** Web / PWA 標準 4 点セットの対象（Web アプリのみ）かを判定する */
 export function isPwaProject(options: ScaffoldOptions): boolean {
   return options.projectType === "web";
 }
 
-/**
- * 静的ファイルの配置先ディレクトリ（常に `public/`）
- */
+/** 静的ファイルの配置先ディレクトリ（常に `public/`） */
 export function staticDir(_options?: ScaffoldOptions): string {
   return "public";
 }
 
 /**
- * Web App Manifest（`display_override`・`description`・wide / narrow スクリーンショット付き）を生成する
+ * Web App Manifest（`display_override`・`description`・wide / narrow
+ * スクリーンショット付き）を生成する
  */
 function buildWebManifest(options: ScaffoldOptions): string {
   const title = sanitizeSingleLine(options.appTitle);
@@ -131,9 +126,7 @@ body {
 }
 `;
 
-/**
- * View Transitions の安全な呼び出しヘルパー（非対応環境・動きを減らす設定では即時反映）
- */
+/** View Transitions の安全な呼び出しヘルパー（非対応環境・動きを減らす設定では即時反映） */
 function buildViewTransitionHelper(isTs: boolean): string {
   if (isTs) {
     return `/**
@@ -189,9 +182,7 @@ const CLOUDFLARE_HEADERS = `/*
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 `;
 
-/**
- * Web / PWA 標準 4 点セットの静的ファイル群（manifest・画像・共通 CSS・View Transitions ヘルパー）を生成する
- */
+/** Web / PWA 標準 4 点セットの静的ファイル群（manifest・画像・共通 CSS・View Transitions ヘルパー）を生成する */
 export function generatePwaFiles(options: ScaffoldOptions): GeneratedFile[] {
   if (!isPwaProject(options)) return [];
   const dir = staticDir(options);

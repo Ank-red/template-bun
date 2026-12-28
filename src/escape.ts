@@ -1,15 +1,13 @@
 /**
  * テンプレート生成向けのフォーマット別文字列エスケープユーティリティ（外部依存ゼロ）
  *
- * ユーザー入力（アプリ名・説明文・バージョン・ライセンス・GitHub オーナー・Tauri ID 等）を
- * TOML / YAML / HTML / JS・TS / Rust テンプレートへ安全に展開し、構文破壊やインジェクションを防ぐ。
+ * ユーザー入力（アプリ名・説明文・バージョン・ライセンス・GitHub オーナー・Tauri ID 等）を TOML / YAML / HTML /
+ * JS・TS / Rust テンプレートへ安全に展開し、構文破壊やインジェクションを防ぐ。
  */
 
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/g;
 
-/**
- * 文字列に ASCII 制御文字（U+0000–U+001F / U+007F）が含まれているかを判定する
- */
+/** 文字列に ASCII 制御文字（U+0000–U+001F / U+007F）が含まれているかを判定する */
 export function hasControlChars(value: string): boolean {
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
@@ -20,9 +18,7 @@ export function hasControlChars(value: string): boolean {
   return false;
 }
 
-/**
- * TOML 基本文字列 (`"..."`) 内部向けにエスケープする（外側の引用符は含まない）
- */
+/** TOML 基本文字列 (`"..."`) 内部向けにエスケープする（外側の引用符は含まない） */
 export function escapeTomlString(value: string): string {
   let out = "";
   for (let i = 0; i < value.length; i++) {
@@ -62,9 +58,7 @@ export function escapeTomlString(value: string): string {
   return out;
 }
 
-/**
- * JSON.stringify 準拠の安全な二重引用符 YAML スカラー文字列を返す（外側の `"` を含む）
- */
+/** JSON.stringify 準拠の安全な二重引用符 YAML スカラー文字列を返す（外側の `"` を含む） */
 export function escapeYamlDoubleQuoted(value: string): string {
   return JSON.stringify(value)
     .replace(/\u007f/g, "\\u007f")
@@ -73,9 +67,7 @@ export function escapeYamlDoubleQuoted(value: string): string {
     .replace(/\u2029/g, "\\u2029");
 }
 
-/**
- * HTML テキスト本文向けに `& < > " '` をエンティティ化する
- */
+/** HTML テキスト本文向けに `& < > " '` をエンティティ化する */
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -85,9 +77,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/**
- * HTML 属性値向けに `& < > " '` および改行・制御文字を安全にエンティティ化する
- */
+/** HTML 属性値向けに `& < > " '` および改行・制御文字を安全にエンティティ化する */
 export function escapeHtmlAttr(value: string): string {
   return escapeHtml(value)
     .replace(/\r/g, "&#13;")
@@ -110,9 +100,7 @@ export function escapeJsString(value: string): string {
     .replace(/\u2029/g, "\\u2029");
 }
 
-/**
- * Rust 通常文字列リテラル (`"..."`) 内部向けにエスケープする（外側の引用符は含まない）
- */
+/** Rust 通常文字列リテラル (`"..."`) 内部向けにエスケープする（外側の引用符は含まない） */
 export function escapeRustString(value: string): string {
   let out = "";
   for (let i = 0; i < value.length; i++) {
@@ -149,9 +137,7 @@ export function escapeRustString(value: string): string {
   return out;
 }
 
-/**
- * Markdown 見出しや Rust ドキュメントコメント（`//!`）向けに改行・制御文字を単一行へ正規化する
- */
+/** Markdown 見出しや Rust ドキュメントコメント（`//!`）向けに改行・制御文字を単一行へ正規化する */
 export function sanitizeSingleLine(value: string): string {
   return value
     .replace(/[\r\n]+/g, " ")

@@ -64,18 +64,19 @@ export interface GeneratedFile {
 /** テンプレートが参照する主要パッケージ・ツールチェーンの既定バージョン定数 */
 export const DEFAULT_VERSIONS = {
   rustVersion: "1.90",
-  toolkitDev: "^1.5.0",
-  toolkitUi: "^1.3.0",
+  toolkitDev: "^1.5.1",
+  toolkitUi: "^1.3.1",
   toolkitVr: "2.2.1",
-  bunTypes: "^1.4.5",
+  bunTypes: "^1.5.0",
   nodeTypes: "^26.6.11",
-  svelte: "^5.60.2",
-  vitePluginSvelte: "^7.3.3",
+  knip: "^6.58.0",
+  svelte: "^5.63.0",
+  vitePluginSvelte: "^7.4.0",
   tsconfigSvelte: "^5.0.9",
-  svelteCheck: "^4.7.9",
-  vite: "^8.4.1",
+  svelteCheck: "^4.8.2",
+  vite: "^8.4.6",
   typescript: "^6.0.3",
-  beercss: "^5.0.3",
+  beercss: "^5.0.4",
   materialDynamicColors: "^1.2.0",
   wrangler: "^4.171.0",
   tauriApi: "^2.13.0",
@@ -167,9 +168,7 @@ export const RUST_RESERVED_KEYWORDS: ReadonlySet<string> = new Set([
   "yield",
 ]);
 
-/**
- * 入力文字列をケバブケースの安全なプロジェクト名へ正規化し検証する
- */
+/** 入力文字列をケバブケースの安全なプロジェクト名へ正規化し検証する */
 export function normalizeProjectName(raw: string): string {
   const normalized = raw
     .trim()
@@ -192,9 +191,7 @@ export function normalizeProjectName(raw: string): string {
   return normalized;
 }
 
-/**
- * ケバブケースのプロジェクト名から人間向けのタイトル文字列を生成する
- */
+/** ケバブケースのプロジェクト名から人間向けのタイトル文字列を生成する */
 export function toAppTitle(name: string): string {
   return name
     .split("-")
@@ -203,9 +200,7 @@ export function toAppTitle(name: string): string {
     .join(" ");
 }
 
-/**
- * ケバブケースのプロジェクト名から Rust クレート識別子（スネークケース）を生成する
- */
+/** ケバブケースのプロジェクト名から Rust クレート識別子（スネークケース）を生成する */
 export function toRustCrateIdent(name: string): string {
   const ident = name.replace(/-/g, "_");
   if (/^[0-9]/.test(ident) || RUST_RESERVED_KEYWORDS.has(ident)) {

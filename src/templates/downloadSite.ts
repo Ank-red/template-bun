@@ -1,6 +1,4 @@
-/**
- * デスクトップアプリ配布用静的ダウンロードページのテンプレート生成
- */
+/** デスクトップアプリ配布用静的ダウンロードページのテンプレート生成 */
 import { escapeHtml, escapeHtmlAttr, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
@@ -16,9 +14,7 @@ export function hasDownloadSite(options: ScaffoldOptions): boolean {
   return options.projectType === "tauri" && options.license !== "UNLICENSED";
 }
 
-/**
- * ダウンロードサイトの公開ホスト名（`<repo>.ank.red`）
- */
+/** ダウンロードサイトの公開ホスト名（`<repo>.ank.red`） */
 export function downloadSiteHost(options: ScaffoldOptions): string {
   return `${options.name}.${DOWNLOAD_SITE_DOMAIN}`;
 }
@@ -84,11 +80,11 @@ function buildSiteHtml(options: ScaffoldOptions): string {
 }
 
 const SITE_CSS = `:root {
-  color-scheme: dark;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.7;
-  background: #111318;
+  color-scheme: dark;
   color: #e5e7eb;
+  background: #111318;
 }
 
 body {
@@ -100,10 +96,10 @@ body {
 }
 
 main {
-  max-width: 44rem;
-  margin: 0 auto;
   display: grid;
   gap: 2rem;
+  max-width: 44rem;
+  margin: 0 auto;
 }
 
 header {
@@ -111,8 +107,8 @@ header {
 }
 
 h1 {
-  color: #f87171;
   margin: 0.5rem 0;
+  color: #f87171;
 }
 
 a {
@@ -122,11 +118,11 @@ a {
 .button {
   display: inline-block;
   padding: 0.75rem 1.5rem;
-  border-radius: 0.75rem;
-  background: #991b1b;
-  color: #fff;
   font-weight: 700;
   text-decoration: none;
+  color: #fff;
+  background: #991b1b;
+  border-radius: 0.75rem;
 }
 
 .button:focus-visible,

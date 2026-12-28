@@ -1,6 +1,4 @@
-/**
- * Tauri v2 デスクトップアプリ（Rust 側・設定・能力定義）テンプレート生成
- */
+/** Tauri v2 デスクトップアプリ（Rust 側・設定・能力定義）テンプレート生成 */
 import {
   escapeRustString,
   escapeTomlString,
@@ -32,6 +30,32 @@ Terminal=false
 Categories=Utility;
 `;
 }
+
+/** Rust 2024 標準フォーマッタ設定（`rustfmt.toml`） */
+export const DEFAULT_RUSTFMT_TOML = `edition = "2024"
+style_edition = "2024"
+newline_style = "Unix"
+reorder_imports = true
+reorder_modules = true
+use_field_init_shorthand = true
+use_try_shorthand = true
+`;
+
+/** Clippy 標準設定（`clippy.toml`） */
+export const DEFAULT_CLIPPY_TOML = `allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+doc-valid-idents = [
+  "GitHub",
+  "JavaScript",
+  "OpenVR",
+  "SteamVR",
+  "Tauri",
+  "TypeScript",
+  "WebView",
+  "WebView2",
+  "..",
+]
+`;
 
 /** Tauri v2 アプリ向けの既定最小権限 CSP */
 export const DEFAULT_TAURI_CSP =
@@ -68,11 +92,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
-${updaterDeps}serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "2"
+${updaterDeps}thiserror = "2"
 
 [profile.release]
 codegen-units = 1
@@ -80,6 +104,20 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+expect_used = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+cognitive_complexity = "warn"
+undocumented_unsafe_blocks = "warn"
 `;
 }
 
@@ -147,7 +185,7 @@ function buildTauriConf(
     },
   };
   if (enableUpdater) {
-    tauriConf.plugins = {
+    tauriConf["plugins"] = {
       updater: {
         pubkey: trimmedPubkey,
         endpoints: [
@@ -201,7 +239,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
 ${updaterPluginSetup}        .invoke_handler(tauri::generate_handler![commands::get_app_status])
         .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .unwrap_or_else(|err| {
+            eprintln!("アプリケーションの起動に失敗しました: {err}");
+        });
 }
 `,
     },
@@ -247,6 +287,10 @@ pub struct AppStatus {
 use crate::models::AppStatus;
 
 /// アプリステータスを構築する
+///
+/// # Errors
+///
+/// \`app_name\` が空白のみの場合に [\`AppError::InvalidInput\`] を返す。
 pub fn build_app_status(app_name: &str, version: &str) -> Result<AppStatus, AppError> {
     if app_name.trim().is_empty() {
         return Err(AppError::InvalidInput("app_name が空です".to_string()));
@@ -258,6 +302,7 @@ pub fn build_app_status(app_name: &str, version: &str) -> Result<AppStatus, AppE
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -277,6 +322,10 @@ use crate::models::AppStatus;
 use crate::services;
 
 /// アプリの基本ステータスを取得する薄い窓口コマンド
+///
+/// # Errors
+///
+/// ステータス構築に失敗した場合に [\`AppError\`] を返す。
 #[tauri::command]
 pub fn get_app_status() -> Result<AppStatus, AppError> {
     services::build_app_status("${escapedTitleRust}", env!("CARGO_PKG_VERSION"))
@@ -589,9 +638,7 @@ ${buildTauriBuildJob(enableUpdater)}
 ${withSite ? buildTauriDeploySiteJob() : ""}`;
 }
 
-/**
- * Tauri v2 バックエンド（`src-tauri/`）・既定アイコン・CI・統一リリースワークフローを生成する
- */
+/** Tauri v2 バックエンド（`src-tauri/`）・既定アイコン・CI・統一リリースワークフローを生成する */
 export function generateTauriFiles(options: ScaffoldOptions): GeneratedFile[] {
   const libIdent = `${toRustCrateIdent(options.name)}_lib`;
   const trimmedPubkey = options.tauriUpdaterPubkey?.trim() ?? "";
@@ -610,6 +657,8 @@ export function generateTauriFiles(options: ScaffoldOptions): GeneratedFile[] {
 
   return [
     { path: "src-tauri/.gitignore", content: "/target\n" },
+    { path: "src-tauri/rustfmt.toml", content: DEFAULT_RUSTFMT_TOML },
+    { path: "src-tauri/clippy.toml", content: DEFAULT_CLIPPY_TOML },
     {
       path: "src-tauri/Cargo.toml",
       content: buildTauriCargoToml(options, libIdent, enableUpdater),

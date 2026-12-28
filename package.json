@@ -1,16 +1,32 @@
 {
   "name": "@ankred/template-bun",
-  "appTitle": "ANKRED Template Bun",
+  "version": "1.0.1-pre.1",
   "private": true,
-  "version": "1.0.0",
-  "type": "module",
   "description": "ANKRED 新規プロジェクト向け対話型スキャフォールドテンプレート（Web / Tauri v2 / Bun CLI・ライブラリ / Pure Rust）",
-  "main": "./index.ts",
-  "types": "./index.ts",
+  "homepage": "https://github.com/Ank-red/template-bun",
+  "bugs": {
+    "url": "https://github.com/Ank-red/template-bun/issues"
+  },
+  "license": "GPL-3.0-only",
+  "author": {
+    "name": "ANKRED",
+    "url": "https://ank.red",
+    "social": {
+      "x": "https://x.com/_ankred",
+      "misskey": "https://misskey.io/@Ankred"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ank-red/template-bun.git"
+  },
   "bin": {
     "ank-create": "cli.ts",
     "create-ankred": "cli.ts"
   },
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
   "exports": {
     ".": "./index.ts",
     "./types": "./src/types.ts",
@@ -20,23 +36,6 @@
     "./generator": "./src/generator.ts",
     "./writer": "./src/writer.ts"
   },
-  "author": {
-    "name": "ANKRED",
-    "url": "https://ank.red",
-    "social": {
-      "x": "https://x.com/_ankred",
-      "misskey": "https://misskey.io/@Ankred"
-    }
-  },
-  "homepage": "https://github.com/Ank-red/template-bun",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Ank-red/template-bun.git"
-  },
-  "bugs": {
-    "url": "https://github.com/Ank-red/template-bun/issues"
-  },
-  "license": "GPL-3.0-only",
   "scripts": {
     "create": "bun run ./cli.ts",
     "fmt": "ank-fmt",
@@ -45,14 +44,15 @@
     "changelog": "ank-changelog",
     "release": "ank-release"
   },
+  "devDependencies": {
+    "@ankred/toolkit-dev": "^1.5.1",
+    "@types/bun": "^1.5.0",
+    "knip": "^6.58.0"
+  },
+  "appTitle": "ANKRED Template Bun",
   "toolkitDev": {
     "release": {
       "changelogFile": "README/CHANGELOG.md"
     }
-  },
-  "devDependencies": {
-    "@ankred/toolkit-dev": "^1.5.0",
-    "@types/bun": "^1.5.0",
-    "knip": "^6.58.0"
   }
 }

@@ -1,6 +1,4 @@
-/**
- * フロントエンド／デスクトップアプリ向け GitHub Actions CI ワークフロー生成
- */
+/** フロントエンド／デスクトップアプリ向け GitHub Actions CI ワークフロー生成 */
 import { escapeTomlString } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 
@@ -43,8 +41,8 @@ function buildCfDeployJob(options: ScaffoldOptions, distDir: string): string {
 }
 
 /**
- * Web プロジェクトの単一 CI・リリース・配備ワークフロー（`.github/workflows/ci.yml`）と
- * Cloudflare Pages 設定（`wrangler.toml`）を生成する
+ * Web プロジェクトの単一 CI・リリース・配備ワークフロー（`.github/workflows/ci.yml`）と Cloudflare Pages
+ * 設定（`wrangler.toml`）を生成する
  */
 export function generateWebCiFiles(
   options: ScaffoldOptions,

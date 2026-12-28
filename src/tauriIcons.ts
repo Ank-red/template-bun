@@ -1,8 +1,8 @@
 /**
  * Tauri v2 既定アプリアイコン一式の純粋バイナリ生成（外部依存ゼロ）
  *
- * `node:zlib` の `deflateSync` と IEEE 802.3 CRC32 のみで有効な RGBA PNG、
- * PNG 内包 Windows `icon.ico`、および `ic07` チャンク内包 macOS `icon.icns` を生成する。
+ * `node:zlib` の `deflateSync` と IEEE 802.3 CRC32 のみで有効な RGBA PNG、 PNG 内包
+ * Windows `icon.ico`、および `ic07` チャンク内包 macOS `icon.icns` を生成する。
  */
 
 import { deflateSync } from "node:zlib";
@@ -145,9 +145,7 @@ function renderDefaultIconRgba(size: number): Uint8Array {
   return rgba;
 }
 
-/**
- * RGBA ピクセル配列から有効な PNG バイナリをエンコードする
- */
+/** RGBA ピクセル配列から有効な PNG バイナリをエンコードする */
 export function encodeRgbaPng(
   width: number,
   height: number,
@@ -187,9 +185,7 @@ export function encodeRgbaPng(
   ]);
 }
 
-/**
- * PNG バイナリを内包した Windows `icon.ico`（ICONDIR + ICONDIRENTRY + PNG）を構築する
- */
+/** PNG バイナリを内包した Windows `icon.ico`（ICONDIR + ICONDIRENTRY + PNG）を構築する */
 export function encodeIcoFromPng(
   png: Buffer,
   width: number,
@@ -212,9 +208,7 @@ export function encodeIcoFromPng(
   return Buffer.concat([header, png]);
 }
 
-/**
- * 128×128 PNG を `ic07` チャンクへ内包した macOS `icon.icns` を構築する
- */
+/** 128×128 PNG を `ic07` チャンクへ内包した macOS `icon.icns` を構築する */
 export function encodeIcnsFromPng128(png128: Buffer): Buffer {
   const entrySize = 8 + png128.length;
   const totalSize = 8 + entrySize;
@@ -230,9 +224,7 @@ function toBase64Content(buf: Buffer): string {
   return `base64:${buf.toString("base64")}`;
 }
 
-/**
- * Tauri v2 プロジェクトの初期ビルドに必要な 6 種のアイコンファイルを生成する
- */
+/** Tauri v2 プロジェクトの初期ビルドに必要な 6 種のアイコンファイルを生成する */
 export function generateDefaultTauriIcons(): GeneratedFile[] {
   const png32 = encodeRgbaPng(32, 32, renderDefaultIconRgba(32));
   const png128 = encodeRgbaPng(128, 128, renderDefaultIconRgba(128));
@@ -253,9 +245,7 @@ export function generateDefaultTauriIcons(): GeneratedFile[] {
   ];
 }
 
-/**
- * 背景色で塗りつぶしたキャンバス中央に既定アイコンを配置したスクリーンショット用プレースホルダー画像を描画する
- */
+/** 背景色で塗りつぶしたキャンバス中央に既定アイコンを配置したスクリーンショット用プレースホルダー画像を描画する */
 function renderPlaceholderScreenshotRgba(
   width: number,
   height: number,
