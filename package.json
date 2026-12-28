@@ -1,6 +1,6 @@
 {
   "name": "@ankred/template-bun",
-  "version": "1.0.0",
+  "version": "1.0.1-pre.1",
   "private": true,
   "description": "ANKRED 新規プロジェクト向け対話型スキャフォールドテンプレート（Web / Tauri v2 / Bun CLI・ライブラリ / Pure Rust）",
   "homepage": "https://github.com/Ank-red/template-bun",
