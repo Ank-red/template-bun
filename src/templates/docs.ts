@@ -3,6 +3,7 @@ import { escapeHtml, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 import { downloadSiteHost, hasDownloadSite } from "./downloadSite.ts";
 import { GPL3_LICENSE_TEXT } from "./licenseGpl3.ts";
+import { MPL2_LICENSE_TEXT } from "./licenseMpl2.ts";
 import { isPwaProject, staticDir } from "./pwa.ts";
 
 /** 非公開プロプライエタリ（`UNLICENSED`）リポジトリ向けライセンス文面 */
@@ -253,6 +254,8 @@ bun run ./cli.${options.language}
     licenseBlock = `本プロジェクトは [GNU General Public License v3.0 (\`GPL-3.0-only\`)](./LICENSE) の下で公開されています。
 
 Copyleft 🄯 ANKRED All Rights Reversed.`;
+  } else if (options.license === "MPL-2.0") {
+    licenseBlock = `本プロジェクトは [Mozilla Public License 2.0 (\`MPL-2.0\`)](./LICENSE) の下で公開されています。`;
   } else {
     licenseBlock = `\`${safeLicenseInline}\``;
   }
@@ -367,6 +370,8 @@ export function generateDocFiles(options: ScaffoldOptions): GeneratedFile[] {
 
   if (options.license === "GPL-3.0-only") {
     files.push({ path: "LICENSE", content: GPL3_LICENSE_TEXT });
+  } else if (options.license === "MPL-2.0") {
+    files.push({ path: "LICENSE", content: MPL2_LICENSE_TEXT });
   } else if (options.license === "UNLICENSED") {
     files.push({ path: "LICENSE", content: PROPRIETARY_LICENSE_TEXT });
   }

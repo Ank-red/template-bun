@@ -72,7 +72,7 @@ function buildTauriCargoToml(
     : "";
   const licenseSection = isUnlicensed
     ? `publish = false\nlicense-file = "../LICENSE"`
-    : `license = "${escapeTomlString(options.license)}"`;
+    : `publish = false\nlicense = "${escapeTomlString(options.license)}"`;
 
   return `[package]
 name = "${escapeTomlString(options.name)}"

@@ -12,6 +12,7 @@ import {
 import { generateScaffoldFiles } from "../src/generator.ts";
 import { buildDefaultOptions } from "../src/prompt.ts";
 import { PROPRIETARY_LICENSE_TEXT } from "../src/templates/docs.ts";
+import { MPL2_LICENSE_TEXT } from "../src/templates/licenseMpl2.ts";
 import { DEFAULT_TAURI_CSP } from "../src/templates/tauri.ts";
 import { DEFAULT_VERSIONS } from "../src/types.ts";
 import type { GeneratedFile } from "../src/types.ts";
@@ -331,10 +332,12 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const mainTs = getFile(tsFiles, "src/main.ts");
     expect(mainTs).not.toContain("innerHTML");
     expect(mainTs).toContain("document.createElement");
+    expect(mainTs).toContain("document.body.append(root)");
+    expect(mainTs).toContain('root.className = "app-shell"');
     expect(mainTs).toContain("textContent");
     expect(mainTs).toContain("使い方ガイド");
+    expect(getFile(tsFiles, "index.html")).not.toContain('id="app"');
     expect(getFile(tsFiles, "index.html")).not.toContain('class="responsive"');
-    expect(getFile(tsFiles, "index.html")).toContain('class="app-shell"');
 
     const jsCheckFiles = generateScaffoldFiles(
       buildDefaultOptions("demo-vanilla-js-check", {
@@ -451,6 +454,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
 
     const cargoToml = getFile(files, "src-tauri/Cargo.toml");
     expect(cargoToml).not.toContain("tauri-plugin-updater");
+    expect(cargoToml).toContain("publish = false");
     expect(cargoToml).toContain('unsafe_op_in_unsafe_fn = "deny"');
     expect(cargoToml).toContain('undocumented_unsafe_blocks = "warn"');
 
@@ -678,11 +682,16 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(jsFiles.map((f) => f.path)).toContain("tsconfig.json");
     expect(jsFiles.map((f) => f.path)).not.toContain("jsconfig.json");
     const jsTsConfig = JSON.parse(getFile(jsFiles, "tsconfig.json")) as {
-      compilerOptions: { allowJs: boolean; checkJs: boolean; noEmit: boolean };
+      compilerOptions: Record<string, unknown>;
     };
-    expect(jsTsConfig.compilerOptions.allowJs).toBe(true);
-    expect(jsTsConfig.compilerOptions.checkJs).toBe(true);
-    expect(jsTsConfig.compilerOptions.noEmit).toBe(true);
+    expect(jsTsConfig.compilerOptions["allowJs"]).toBe(true);
+    expect(jsTsConfig.compilerOptions["checkJs"]).toBe(true);
+    expect(jsTsConfig.compilerOptions["noEmit"]).toBe(true);
+    expect(jsTsConfig.compilerOptions["noUncheckedIndexedAccess"]).toBe(true);
+    expect(
+      jsTsConfig.compilerOptions["noPropertyAccessFromIndexSignature"],
+    ).toBe(true);
+    expect(jsTsConfig.compilerOptions["verbatimModuleSyntax"]).toBe(true);
     expect(jsFiles.map((f) => f.path)).toContain("tests/hello.test.js");
   });
 
@@ -711,8 +720,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(getFile(files, "src/lib.rs")).toContain(
       'format_greeting("crate_gen")',
     );
+    expect(getFile(files, "Cargo.toml")).toContain('missing_docs = "warn"');
 
     const rustCiYml = getFile(files, ".github/workflows/ci.yml");
+    expect(rustCiYml).not.toContain("@ankred/toolkit-dev@latest");
     expect(rustCiYml).toContain("ci-release --crates");
     expect(rustCiYml).toContain("rust-lang/crates-io-auth-action@v1");
     expect(rustCiYml).toContain("ci-release --publish-crates-only");
@@ -941,7 +952,27 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     }
   });
 
-  test("GPL-3.0-only / UNLICENSED 以外のライセンス指定時は LICENSE を生成せず SPDX 表記のみ出力する", () => {
+  test("MPL-2.0 指定時は全種別で Mozilla Public License 2.0 LICENSE とリンク表記を生成する", () => {
+    for (const projectType of [
+      "web",
+      "tauri",
+      "bun-lib",
+      "rust-crate",
+    ] as const) {
+      const files = generateScaffoldFiles(
+        buildDefaultOptions(`mpl-${projectType}`, {
+          projectType,
+          license: "MPL-2.0",
+        }),
+      );
+      expect(getFile(files, "LICENSE")).toBe(MPL2_LICENSE_TEXT);
+      expect(getFile(files, "README.md")).toContain(
+        "本プロジェクトは [Mozilla Public License 2.0 (`MPL-2.0`)](./LICENSE) の下で公開されています。",
+      );
+    }
+  });
+
+  test("GPL-3.0-only / MPL-2.0 / UNLICENSED 以外のライセンス指定時は LICENSE を生成せず SPDX 表記のみ出力する", () => {
     const files = generateScaffoldFiles(
       buildDefaultOptions("demo-mit", {
         projectType: "bun-lib",

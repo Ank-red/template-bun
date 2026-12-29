@@ -537,22 +537,23 @@ function buildVanillaMainEntry(
   const isTauri = options.projectType === "tauri";
   const useBeerCss = options.ui === "beercss";
   const isPwa = isPwaProject(options);
+  const mainClass = useBeerCss ? "responsive" : "app-shell";
   const tauriImport = isTauri
     ? `import { fetchAppStatus, isTauriRuntime } from "./core/tauriCompat.${ext}";\n`
     : "";
   const tauriBlock = isTauri
-    ? `  const runtimeBadge = document.createElement("p");
-  runtimeBadge.className = "runtime-badge";
-  runtimeBadge.textContent = isTauriRuntime()
-    ? "実行環境: Tauri Desktop"
-    : "実行環境: Browser Mock";
-  header.append(runtimeBadge);
-  void fetchAppStatus().then((status) => {
-    runtimeBadge.textContent =
-      status.runtime === "tauri"
-        ? \`実行環境: Tauri Desktop (v\${status.version})\`
-        : \`実行環境: Browser Mock (v\${status.version})\`;
-  });
+    ? `const runtimeBadge = document.createElement("p");
+runtimeBadge.className = "runtime-badge";
+runtimeBadge.textContent = isTauriRuntime()
+  ? "実行環境: Tauri Desktop"
+  : "実行環境: Browser Mock";
+header.append(runtimeBadge);
+void fetchAppStatus().then((status) => {
+  runtimeBadge.textContent =
+    status.runtime === "tauri"
+      ? \`実行環境: Tauri Desktop (v\${status.version})\`
+      : \`実行環境: Browser Mock (v\${status.version})\`;
+});
 `
     : "";
   const guideClass = useBeerCss ? "border round padding" : "guide-card";
@@ -561,69 +562,71 @@ function buildVanillaMainEntry(
     : "";
   return `${styleImport}${pwaCssImport}import { getAppInfo } from "./core/app.${ext}";
 ${tauriImport}${vtImport}
-const root = document.getElementById("app");
-if (root) {
-  const info = getAppInfo();
-  const header = document.createElement("header");
-  header.className = "app-header";
+// ラッパー要素を index.html に置かず、document.body 直下へマウントする
+const root = document.createElement("main");
+root.className = "${mainClass}";
 
-  const heading = document.createElement("h1");
-  heading.textContent = info.title;
+const info = getAppInfo();
+const header = document.createElement("header");
+header.className = "app-header";
 
-  const desc = document.createElement("p");
-  desc.textContent = \`\${info.description} (v\${info.version})\`;
+const heading = document.createElement("h1");
+heading.textContent = info.title;
 
-  header.append(heading, desc);
+const desc = document.createElement("p");
+desc.textContent = \`\${info.description} (v\${info.version})\`;
+
+header.append(heading, desc);
 ${tauriBlock}
-  const guideSection = document.createElement("section");
-  guideSection.className = "${guideClass}";
-  guideSection.setAttribute("aria-labelledby", "usage-guide-heading");
+const guideSection = document.createElement("section");
+guideSection.className = "${guideClass}";
+guideSection.setAttribute("aria-labelledby", "usage-guide-heading");
 
-  const guideHeading = document.createElement("h2");
-  guideHeading.id = "usage-guide-heading";
-  guideHeading.textContent = "使い方ガイド";
-  guideSection.append(guideHeading);
+const guideHeading = document.createElement("h2");
+guideHeading.id = "usage-guide-heading";
+guideHeading.textContent = "使い方ガイド";
+guideSection.append(guideHeading);
 
-  const readmeToc =
-    typeof __APP_README_TOC__ !== "undefined" ? __APP_README_TOC__ : [];
-  if (readmeToc.length > 0) {
-    const nav = document.createElement("nav");
-    nav.className = "guide-toc";
-    nav.setAttribute("aria-label", "目次");
-    const list = document.createElement("ul");
-    for (const item of readmeToc) {
-      const li = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = \`#\${item.id}\`;
-      link.textContent = item.text;
-      li.append(link);
-      list.append(li);
-    }
-    nav.append(list);
-    guideSection.append(nav);
+const readmeToc =
+  typeof __APP_README_TOC__ !== "undefined" ? __APP_README_TOC__ : [];
+if (readmeToc.length > 0) {
+  const nav = document.createElement("nav");
+  nav.className = "guide-toc";
+  nav.setAttribute("aria-label", "目次");
+  const list = document.createElement("ul");
+  for (const item of readmeToc) {
+    const li = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = \`#\${item.id}\`;
+    link.textContent = item.text;
+    li.append(link);
+    list.append(li);
   }
-
-  const guideBody = document.createElement("div");
-  guideBody.className = "guide-content";
-  const readmeHtml =
-    typeof __APP_README_HTML__ !== "undefined" ? __APP_README_HTML__ : "";
-  if (readmeHtml) {
-    const parsed = new DOMParser().parseFromString(readmeHtml, "text/html");
-    guideBody.replaceChildren(
-      ...Array.from(parsed.body.childNodes, (node) =>
-        document.importNode(node, true),
-      ),
-    );
-  } else {
-    const fallback = document.createElement("p");
-    fallback.textContent =
-      "ルート README.md を編集すると、この領域に使い方ガイドが自動反映されます。";
-    guideBody.append(fallback);
-  }
-  guideSection.append(guideBody);
-
-  ${isPwa ? "runViewTransition(() => root.replaceChildren(header, guideSection));" : "root.replaceChildren(header, guideSection);"}
+  nav.append(list);
+  guideSection.append(nav);
 }
+
+const guideBody = document.createElement("div");
+guideBody.className = "guide-content";
+const readmeHtml =
+  typeof __APP_README_HTML__ !== "undefined" ? __APP_README_HTML__ : "";
+if (readmeHtml) {
+  const parsed = new DOMParser().parseFromString(readmeHtml, "text/html");
+  guideBody.replaceChildren(
+    ...Array.from(parsed.body.childNodes, (node) =>
+      document.importNode(node, true),
+    ),
+  );
+} else {
+  const fallback = document.createElement("p");
+  fallback.textContent =
+    "ルート README.md を編集すると、この領域に使い方ガイドが自動反映されます。";
+  guideBody.append(fallback);
+}
+guideSection.append(guideBody);
+root.append(header, guideSection);
+
+${isPwa ? "runViewTransition(() => document.body.append(root));" : "document.body.append(root);"}
 `;
 }
 
@@ -771,7 +774,6 @@ mount(App, { target: document.body });
     <title>${escapedTitleHtml}</title>
   </head>
   <body>
-    <main id="app" class="${mainClass}"></main>
     <script type="module" src="/src/main.${ext}"></script>
   </body>
 </html>
