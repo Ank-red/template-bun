@@ -64,8 +64,8 @@ export interface GeneratedFile {
 /** テンプレートが参照する主要パッケージ・ツールチェーンの既定バージョン定数 */
 export const DEFAULT_VERSIONS = {
   rustVersion: "1.90",
-  toolkitDev: "^1.6.0",
-  aquarim: "^0.0.2",
+  toolkitDev: "^1.6.1",
+  aquarim: "^1.0.1",
   toolkitVr: "2.2.1",
   fontsourceNotoSansJp: "^6.0.2",
   fontsourceMonaspaceNeon: "^6.0.2",

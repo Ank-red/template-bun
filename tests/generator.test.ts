@@ -151,7 +151,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       x: "https://x.com/_ankred",
       misskey: "https://misskey.io/@Ankred",
     });
-    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.0");
+    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.1");
     expect(pkg.devDependencies["knip"]).toBe("^6.59.0");
     expect(pkg.devDependencies["@typescript/native"]).toBeUndefined();
     expect(pkg.scripts["dev"]).toBe("bun --bun vite");
@@ -1015,10 +1015,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     };
     expect(selfPkg.bin["ank-create"]).toBe("cli.ts");
     expect(selfPkg.bin["create-ankred"]).toBe("cli.ts");
-    expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.0");
+    expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.1");
     expect(selfPkg.scripts["release"]).toBe("ank-release");
-    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.6.0");
-    expect(DEFAULT_VERSIONS.aquarim).toBe("^0.0.2");
+    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.6.1");
+    expect(DEFAULT_VERSIONS.aquarim).toBe("^1.0.1");
     expect(DEFAULT_VERSIONS.toolkitVr).toBe("2.2.1");
 
     const selfGitignore = await Bun.file(
@@ -1151,7 +1151,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         expect(pkg.scripts["release:minor"]).toBeUndefined();
         expect(pkg.scripts["release:major"]).toBeUndefined();
         expect(pkg.scripts["release:r"]).toBeUndefined();
-        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.0");
+        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.1");
       }
       if (projectType === "web" || projectType === "tauri") {
         expect(agentsMd).toContain("chrome-devtools");
