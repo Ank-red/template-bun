@@ -65,24 +65,28 @@ function buildVerificationGates(options: ScaffoldOptions): string[] {
   switch (options.projectType) {
     case "web":
       return [
-        "- 型・構文・フォーマットチェック: `bun run check`",
+        "- 整形・ARCHITECTURE.md 自動更新: `bun run fmt`",
+        "- 型・構文・リンター・規約・フォーマットチェック: `bun run check`",
         "- ユニットテスト（テストがある場合）: `bun test`",
         "- 本番ビルド確認: `bun run build`",
         "- UI 実測検証（UI 変更時）: `chrome-devtools` MCP で実描画・レイアウト崩れ（PC 1280px / モバイル 390px）・コンソールエラーゼロを確認",
       ];
     case "tauri":
       return [
-        "- フロントエンド: `bun run check`・`bun test`（テストがある場合）・`bun run build`",
-        "- バックエンド（`src-tauri/`）: `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test`",
+        "- 整形・ARCHITECTURE.md 自動更新: `bun run fmt`",
+        "- フロントエンド・Rust 統合チェック: `bun run check`・`bun test`（テストがある場合）・`bun run build`",
+        "- バックエンド単体テスト（`src-tauri/`）: `cargo test --manifest-path src-tauri/Cargo.toml`",
         "- UI 実測検証（UI 変更時）: 非 Tauri ブラウザモック環境で `chrome-devtools` MCP による実描画・レイアウト崩れ・コンソールエラーゼロを確認",
       ];
     case "bun-lib":
       return [
-        "- 型・フォーマットチェック: `bun run check`",
+        "- 整形・ARCHITECTURE.md 自動更新: `bun run fmt`",
+        "- 型・リンター・規約・フォーマットチェック: `bun run check`",
         "- ユニットテスト: `bun test`",
       ];
     case "rust-crate":
       return [
+        "- ARCHITECTURE.md 更新・規約確認: `bunx @ankred/toolkit-dev@latest fmt` / `bunx @ankred/toolkit-dev@latest check`",
         "- フォーマット確認: `cargo fmt --check`",
         "- Lint 検証: `cargo clippy --all-targets -- -D warnings`",
         "- テスト: `cargo test`",

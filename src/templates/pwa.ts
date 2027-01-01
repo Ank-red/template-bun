@@ -93,7 +93,7 @@ export const PWA_VIEWPORT =
 /**
  * セーフエリア・タイトルバー領域・View Transitions の共通スタイル
  *
- * `--app-gutter` は独自 CSS 構成で外側の余白を足すための変数（BeerCSS 構成では 0）。
+ * `TectShell`（`.aq-tect-shell`）利用時はシェル側が WCO・セーフエリアを管理するため `body` パディングを適用しない。
  */
 const PWA_CSS = `/* Web / PWA 標準: セーフエリア・ウィンドウ コントロール オーバーレイ・View Transitions */
 :root {
@@ -106,11 +106,16 @@ const PWA_CSS = `/* Web / PWA 標準: セーフエリア・ウィンドウ コ�
   --app-inset-left: env(safe-area-inset-left, 0px);
 }
 
-body {
+body:not(:has(> .aq-tect-shell)) {
   padding: calc(var(--app-gutter, 0px) + var(--app-inset-top))
     calc(var(--app-gutter, 0px) + var(--app-inset-right))
     calc(var(--app-gutter, 0px) + var(--app-inset-bottom))
     calc(var(--app-gutter, 0px) + var(--app-inset-left));
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary, currentColor);
+  outline-offset: 2px;
 }
 
 @view-transition {

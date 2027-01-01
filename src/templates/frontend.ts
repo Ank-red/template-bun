@@ -1,4 +1,4 @@
-/** SvelteKit / Vite + BeerCSS フロントエンドプロジェクトのテンプレート生成 */
+/** Svelte 5 / Vite + aquarim フロントエンドプロジェクトのテンプレート生成 */
 import { escapeHtml, escapeJsString, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 import { DEFAULT_VERSIONS } from "../types.ts";
@@ -62,6 +62,11 @@ button {
   cursor: pointer;
 }
 
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .runtime-badge {
   font-size: 0.875rem;
   opacity: 0.85;
@@ -82,14 +87,23 @@ button {
   max-width: 100%;
   height: auto;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 `;
 
 function buildTauriRuntimeExportBlock(
   isTs: boolean,
-  useToolkitUi: boolean,
+  useAquarim: boolean,
 ): string {
-  if (useToolkitUi) {
-    return `import { isTauriRuntime } from "@ankred/toolkit-ui";\n\nexport { isTauriRuntime };\n`;
+  if (useAquarim) {
+    return `import { isTauriRuntime } from "aquarim";\n\nexport { isTauriRuntime };\n`;
   }
   if (isTs) {
     return `/**
@@ -119,11 +133,12 @@ export function isTauriRuntime() {
 `;
 }
 
-function buildTauriCompatFile(isTs: boolean, useToolkitUi: boolean): string {
-  const runtimeExport = buildTauriRuntimeExportBlock(isTs, useToolkitUi);
+function buildTauriCompatFile(isTs: boolean, useAquarim: boolean): string {
+  const runtimeExport = buildTauriRuntimeExportBlock(isTs, useAquarim);
 
   if (isTs) {
-    return `import { invoke } from "@tauri-apps/api/core";
+    return `/** Tauri 実行環境判定と非 Tauri ブラウザモック互換レイヤー */
+import { invoke } from "@tauri-apps/api/core";
 ${runtimeExport}
 /** Tauri バックエンド（または非 Tauri ブラウザモック）が返すステータス */
 export interface AppRuntimeStatus {
@@ -158,7 +173,8 @@ export async function fetchAppStatus(): Promise<AppRuntimeStatus> {
 `;
   }
 
-  return `import { invoke } from "@tauri-apps/api/core";
+  return `/** Tauri 実行環境判定と非 Tauri ブラウザモック互換レイヤー */
+import { invoke } from "@tauri-apps/api/core";
 ${runtimeExport}
 /**
  * @typedef {{ appName: string; version: string; runtime: "tauri" | "browser-mock" }} AppRuntimeStatus
@@ -197,7 +213,7 @@ function buildFrontendPackageDeps(
   const isTs = options.language === "ts";
   const isTauri = options.projectType === "tauri";
   const isSvelte = options.framework === "svelte-vite";
-  const useBeerCss = options.ui === "beercss";
+  const useAquarim = options.ui === "aquarim";
   const useTypeCheck = isTs || options.jsCheckJs;
 
   const dependencies: Record<string, string> = {};
@@ -207,11 +223,12 @@ function buildFrontendPackageDeps(
     vite: DEFAULT_VERSIONS.vite,
   };
 
-  if (useBeerCss) {
-    dependencies["@ankred/toolkit-ui"] = DEFAULT_VERSIONS.toolkitUi;
-    dependencies["beercss"] = DEFAULT_VERSIONS.beercss;
-    dependencies["material-dynamic-colors"] =
-      DEFAULT_VERSIONS.materialDynamicColors;
+  if (useAquarim) {
+    dependencies["@fontsource-variable/noto-sans-jp"] =
+      DEFAULT_VERSIONS.fontsourceNotoSansJp;
+    dependencies["@fontsource/monaspace-neon"] =
+      DEFAULT_VERSIONS.fontsourceMonaspaceNeon;
+    dependencies["aquarim"] = DEFAULT_VERSIONS.aquarim;
   }
   if (isTauri) {
     dependencies["@tauri-apps/api"] = DEFAULT_VERSIONS.tauriApi;
@@ -310,7 +327,6 @@ function buildFrontendTsconfigFiles(
 ): GeneratedFile[] {
   const isSvelte = options.framework === "svelte-vite";
   const isTauri = options.projectType === "tauri";
-  const useBeerCss = options.ui === "beercss";
   const typesList = [
     "bun",
     "node",
@@ -356,7 +372,6 @@ function buildFrontendTsconfigFiles(
     exclude: [".worktrees", "dist", "node_modules"],
   };
   const svelteRef = isSvelte ? '/// <reference types="svelte" />\n' : "";
-  const beerRef = useBeerCss ? '\nimport type {} from "beercss";\n' : "";
   const tauriWindowDecl = isTauri
     ? `\ndeclare global {
   interface Window {
@@ -376,7 +391,7 @@ export {};
       path: "src/app.d.ts",
       content: `${svelteRef}/// <reference types="vite/client" />
 /// <reference types="@ankred/toolkit-dev/env" />
-${beerRef}${tauriWindowDecl}`,
+${tauriWindowDecl}`,
     },
   ];
 }
@@ -389,7 +404,7 @@ function buildFrontendStateContent(options: ScaffoldOptions): string {
   const escapedVersionJs = escapeJsString(options.version);
   if (isSvelte) {
     return isTs
-      ? `/** アプリ基本状態（裏方ロジック） */
+      ? `/** アプリ基本状態（Svelte 5 Runes） */
 export class AppState {
   count = $state(0);
 
@@ -400,7 +415,7 @@ export class AppState {
 
 export const appState = new AppState();
 `
-      : `/** アプリ基本状態（裏方ロジック） */
+      : `/** アプリ基本状態（Svelte 5 Runes） */
 export class AppState {
   count = $state(0);
 
@@ -413,7 +428,9 @@ export const appState = new AppState();
 `;
   }
   return isTs
-    ? `/** アプリ基本状態 */
+    ? `/** アプリ基本情報モジュール */
+
+/** アプリ基本状態 */
 export interface AppInfo {
   title: string;
   description: string;
@@ -429,8 +446,10 @@ export function getAppInfo(): AppInfo {
   };
 }
 `
-    : `/**
- * アプリ基本状態
+    : `/** アプリ基本情報モジュール */
+
+/**
+ * アプリの基本メタ情報を返す
  * @returns {{ title: string; description: string; version: string }}
  */
 export function getAppInfo() {
@@ -443,14 +462,112 @@ export function getAppInfo() {
 `;
 }
 
-function buildSvelteAppComponent(
+function buildAquarimSvelteAppComponent(
   options: ScaffoldOptions,
   ext: string,
-  mainClass: string,
 ): string {
   const isTs = options.language === "ts";
   const isTauri = options.projectType === "tauri";
-  const useBeerCss = options.ui === "beercss";
+  const isPwa = isPwaProject(options);
+  const escapedTitleJs = escapeJsString(options.appTitle);
+  const escapedDescJs = escapeJsString(options.description);
+  const vtImports = isPwa
+    ? `  import { tick } from "svelte";\n  import { runViewTransition } from "./core/viewTransition.${ext}";\n`
+    : "";
+  const incrementHandler = isPwa
+    ? `() =>
+              runViewTransition(async () => {
+                appState.increment();
+                await tick();
+              })`
+    : "() => appState.increment()";
+  const tauriImports = isTauri
+    ? `  import { createTauriWindowAdapter } from "aquarim/tauri";\n  import { fetchAppStatus, isTauriRuntime } from "./core/tauriCompat.${ext}";\n`
+    : "";
+  const tauriStateDecl = isTauri
+    ? `  const windowAdapter = createTauriWindowAdapter();
+  let runtimeLabel = $state(isTauriRuntime() ? "Tauri Desktop" : "Browser Mock");
+  $effect(() => {
+    void fetchAppStatus().then((status) => {
+      runtimeLabel =
+        status.runtime === "tauri"
+          ? \`Tauri Desktop (v\${status.version})\`
+          : \`Browser Mock (v\${status.version})\`;
+    });
+  });
+`
+    : "";
+  const titlebarAdapterAttr = isTauri ? " {windowAdapter}" : "";
+  const tauriBadgeMarkup = isTauri
+    ? `        <p class="aq-text-muted">実行環境: {runtimeLabel}</p>\n`
+    : "";
+
+  return `<script${isTs ? ' lang="ts"' : ""}>
+  import { BarTitle, Button, Card, TectPane, TectShell } from "aquarim/svelte";
+${vtImports}${tauriImports}  import { appState } from "./states/appState.svelte.${ext}";
+
+  const appTitle = ${escapedTitleJs};
+  const appDescription = ${escapedDescJs};
+  const readmeHtml = __APP_README_HTML__;
+  const readmeToc = __APP_README_TOC__;
+${tauriStateDecl}</script>
+
+<TectShell>
+  {#snippet titlebar()}
+    <BarTitle
+      title={appTitle}
+      version={__APP_VERSION__}
+      position="flow"
+      showThemeToggle${titlebarAdapterAttr}
+    />
+  {/snippet}
+
+  <TectPane as="main">
+    <div class="aq-stack aq-p-6">
+      <header class="aq-stack">
+        <h1>{appTitle}</h1>
+        <p>{appDescription}</p>
+${tauriBadgeMarkup}      </header>
+
+      <div>
+        <Button variant="filled" onClick={${incrementHandler}}>
+          カウント: {appState.count}
+        </Button>
+      </div>
+
+      <Card>
+        <section aria-labelledby="usage-guide-heading" class="aq-stack">
+          <h2 id="usage-guide-heading">使い方ガイド</h2>
+          {#if readmeToc.length > 0}
+            <nav aria-label="目次">
+              <ul>
+                {#each readmeToc as item (item.id)}
+                  <li><a href={\`#\${item.id}\`}>{item.text}</a></li>
+                {/each}
+              </ul>
+            </nav>
+          {/if}
+          {#if readmeHtml}
+            <div>
+              {@html readmeHtml}
+            </div>
+          {:else}
+            <p>ルート README.md を編集すると、この領域に使い方ガイドが自動反映されます。</p>
+          {/if}
+        </section>
+      </Card>
+    </div>
+  </TectPane>
+</TectShell>
+`;
+}
+
+function buildMinimalSvelteAppComponent(
+  options: ScaffoldOptions,
+  ext: string,
+): string {
+  const isTs = options.language === "ts";
+  const isTauri = options.projectType === "tauri";
   const isPwa = isPwaProject(options);
   const escapedTitleJs = escapeJsString(options.appTitle);
   const escapedDescJs = escapeJsString(options.description);
@@ -482,7 +599,6 @@ function buildSvelteAppComponent(
   const tauriBadgeMarkup = isTauri
     ? `    <p class="runtime-badge">実行環境: {runtimeLabel}</p>\n`
     : "";
-  const guideSectionClass = useBeerCss ? "border round padding" : "guide-card";
 
   return `<script${isTs ? ' lang="ts"' : ""}>
 ${vtImports}${tauriImports}  import { appState } from "./states/appState.svelte.${ext}";
@@ -493,7 +609,7 @@ ${vtImports}${tauriImports}  import { appState } from "./states/appState.svelte.
   const readmeToc = __APP_README_TOC__;
 ${tauriStateDecl}</script>
 
-<main class="${mainClass}">
+<main class="app-shell">
   <header class="app-header">
     <h1>{appTitle}</h1>
     <p>{appDescription}</p>
@@ -505,7 +621,7 @@ ${tauriBadgeMarkup}  </header>
     </button>
   </div>
 
-  <section aria-labelledby="usage-guide-heading" class="${guideSectionClass}">
+  <section aria-labelledby="usage-guide-heading" class="guide-card">
     <h2 id="usage-guide-heading">使い方ガイド</h2>
     {#if readmeToc.length > 0}
       <nav aria-label="目次" class="guide-toc">
@@ -535,9 +651,10 @@ function buildVanillaMainEntry(
   pwaCssImport: string,
 ): string {
   const isTauri = options.projectType === "tauri";
-  const useBeerCss = options.ui === "beercss";
+  const useAquarim = options.ui === "aquarim";
   const isPwa = isPwaProject(options);
-  const mainClass = useBeerCss ? "responsive" : "app-shell";
+  const mainClass = useAquarim ? "aq-stack aq-p-6" : "app-shell";
+  const guideClass = useAquarim ? "aq-card aq-p-5" : "guide-card";
   const tauriImport = isTauri
     ? `import { fetchAppStatus, isTauriRuntime } from "./core/tauriCompat.${ext}";\n`
     : "";
@@ -556,11 +673,11 @@ void fetchAppStatus().then((status) => {
 });
 `
     : "";
-  const guideClass = useBeerCss ? "border round padding" : "guide-card";
   const vtImport = isPwa
     ? `import { runViewTransition } from "./core/viewTransition.${ext}";\n`
     : "";
-  return `${styleImport}${pwaCssImport}import { getAppInfo } from "./core/app.${ext}";
+  return `/** フロントエンドのブラウザマウントエントリ */
+${styleImport}${pwaCssImport}import { getAppInfo } from "./core/app.${ext}";
 ${tauriImport}${vtImport}
 // ラッパー要素を index.html に置かず、document.body 直下へマウントする
 const root = document.createElement("main");
@@ -636,17 +753,20 @@ function buildFrontendViteConfigFile(
 ): GeneratedFile {
   const isTauri = options.projectType === "tauri";
   const isSvelte = options.framework === "svelte-vite";
-  const useBeerCss = options.ui === "beercss";
+  const useAquarim = options.ui === "aquarim";
   const devPort = 5173;
 
-  const toolkitUiViteImport = useBeerCss
-    ? 'import { beerCssFontSanitizerPlugin } from "@ankred/toolkit-ui/vite";\n'
+  const aquarimViteImport = useAquarim
+    ? 'import { aquarimVitePlugin } from "aquarim/vite";\n'
     : "";
   const viteImport = isSvelte
     ? 'import { svelte } from "@sveltejs/vite-plugin-svelte";\n'
     : "";
+  const aquarimPluginCall = isTauri
+    ? "aquarimVitePlugin({ injectZeroFouc: false })"
+    : "aquarimVitePlugin()";
   const vitePluginItems = [
-    ...(useBeerCss ? ["beerCssFontSanitizerPlugin()"] : []),
+    ...(useAquarim ? [aquarimPluginCall] : []),
     "readmeAssetsPlugin()",
     ...(isSvelte ? ["svelte()"] : []),
   ];
@@ -654,8 +774,9 @@ function buildFrontendViteConfigFile(
   const viteServer = isTauri
     ? `  clearScreen: false,\n  server: {\n    port: ${devPort},\n    strictPort: true,\n    watch: {\n      ignored: ["**/src-tauri/**"],\n    },\n  },`
     : `  server: {\n    port: ${devPort},\n  },`;
-  const content = `import { createAppDefines, readmeAssetsPlugin } from "@ankred/toolkit-dev/vite";
-${toolkitUiViteImport}${viteImport}import { defineConfig } from "vite";
+  const content = `/** Vite ビルド・開発サーバー設定 */
+import { createAppDefines, readmeAssetsPlugin } from "@ankred/toolkit-dev/vite";
+${aquarimViteImport}${viteImport}import { defineConfig } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 
 export default defineConfig(() => ({
@@ -685,10 +806,9 @@ export function generateFrontendFiles(
     isTauri && options.tauriUpdater && options.tauriUpdaterPubkey?.trim(),
   );
   const isSvelte = options.framework === "svelte-vite";
-  const useBeerCss = options.ui === "beercss";
+  const useAquarim = options.ui === "aquarim";
   const useTypeCheck = isTs || options.jsCheckJs;
   const distDir = "dist";
-  const mainClass = useBeerCss ? "responsive" : "app-shell";
   const isPwa = isPwaProject(options);
   const viewport = isPwa
     ? PWA_VIEWPORT
@@ -714,14 +834,14 @@ export function generateFrontendFiles(
     { path: "knip.json", content: `${JSON.stringify(knipConfig, null, 2)}\n` },
     { path: "public/favicon.svg", content: DEFAULT_FAVICON_SVG },
   ];
-  if (!useBeerCss) {
+  if (!useAquarim) {
     files.push({ path: "src/app.css", content: MINIMAL_APP_CSS });
   }
   files.push(...generatePwaFiles(options));
   if (isTauri) {
     files.push({
       path: `src/core/tauriCompat.${ext}`,
-      content: buildTauriCompatFile(isTs, useBeerCss),
+      content: buildTauriCompatFile(isTs, useAquarim),
     });
   }
   if (useTypeCheck) {
@@ -730,8 +850,8 @@ export function generateFrontendFiles(
   files.push(buildFrontendViteConfigFile(options, ext));
 
   const escapedTitleHtml = escapeHtml(sanitizeSingleLine(options.appTitle));
-  const styleImport = useBeerCss
-    ? 'import "beercss";\nimport "material-dynamic-colors";\n'
+  const styleImport = useAquarim
+    ? 'import "@fontsource-variable/noto-sans-jp";\nimport "@fontsource/monaspace-neon";\nimport "aquarim/styles.css";\n'
     : 'import "./app.css";\n';
   const stateContent = buildFrontendStateContent(options);
 
@@ -749,10 +869,11 @@ export function generateFrontendFiles(
   </body>
 </html>
 `;
-    const mainEntry = `${styleImport}${pwaCssImport}import { mount } from "svelte";
+    const mainEntry = `/** アプリケーションのブラウザマウントエントリ */
+${styleImport}${pwaCssImport}import { mount } from "svelte";
 import App from "./App.svelte";
 
-// BeerCSS の標準構成に合わせ、ラッパー要素を挟まず body 直下へマウントする
+// ラッパー要素を挟まず document.body 直下へ直接マウントする
 mount(App, { target: document.body });
 `;
     files.push(
@@ -760,7 +881,9 @@ mount(App, { target: document.body });
       { path: `src/main.${ext}`, content: mainEntry },
       {
         path: "src/App.svelte",
-        content: buildSvelteAppComponent(options, ext, mainClass),
+        content: useAquarim
+          ? buildAquarimSvelteAppComponent(options, ext)
+          : buildMinimalSvelteAppComponent(options, ext),
       },
       { path: `src/states/appState.svelte.${ext}`, content: stateContent },
     );

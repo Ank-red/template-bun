@@ -38,7 +38,7 @@ const VALID_FRAMEWORKS: readonly FrontendFramework[] = [
   "svelte-vite",
   "vanilla",
 ];
-const VALID_UIS: readonly UiLibrary[] = ["beercss", "none"];
+const VALID_UIS: readonly UiLibrary[] = ["aquarim", "none"];
 const VALID_DEPLOYS: readonly WebDeployTarget[] = [
   "cloudflare-pages",
   "ci-only",
@@ -413,7 +413,7 @@ export function buildDefaultOptions(
     projectType: overrides.projectType ?? "web",
     language: overrides.language ?? "ts",
     framework: overrides.framework ?? "svelte-vite",
-    ui: overrides.ui ?? "beercss",
+    ui: overrides.ui ?? "aquarim",
     webDeploy: overrides.webDeploy ?? "cloudflare-pages",
     tauriUpdater: overrides.tauriUpdater ?? false,
     jsCheckJs: overrides.jsCheckJs ?? true,
@@ -611,7 +611,10 @@ async function promptStackOptions(
       (await helpers.askChoice<UiLibrary>(
         "4. UI ライブラリを選択してください:",
         [
-          { value: "beercss", desc: "BeerCSS + Material Dynamic Colors" },
+          {
+            value: "aquarim",
+            desc: "aquarim (Material 3 HCT + Tect 自律構造レイアウト)",
+          },
           { value: "none", desc: "なし（独自 CSS のみ）" },
         ],
         defaults.ui,

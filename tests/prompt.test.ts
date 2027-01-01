@@ -67,9 +67,10 @@ describe("parseCliArgs & buildDefaultOptions", () => {
     expect(parsed.overrides.installDeps).toBe(false);
   });
 
-  test("不正な --type / --framework 値（廃止済み sveltekit 含む）はエラーを投げる", () => {
+  test("不正な --type / --framework / --ui 値（廃止済み sveltekit / beercss 含む）はエラーを投げる", () => {
     expect(() => parseCliArgs(["app", "--type", "invalid"])).toThrow();
     expect(() => parseCliArgs(["app", "--framework", "sveltekit"])).toThrow();
+    expect(() => parseCliArgs(["app", "--ui", "beercss"])).toThrow();
   });
 
   test("buildDefaultOptions は規約通りの既定値を適用する", () => {
@@ -78,6 +79,7 @@ describe("parseCliArgs & buildDefaultOptions", () => {
     expect(opts.appTitle).toBe("Sample App");
     expect(opts.version).toBe("1.0.0-pre.1");
     expect(opts.license).toBe("GPL-3.0-only");
+    expect(opts.ui).toBe("aquarim");
     expect(opts.tauriIdentifier).toBe("city.machibayashi.sample-app");
     expect(opts.useCommonDocs).toBe(true);
   });

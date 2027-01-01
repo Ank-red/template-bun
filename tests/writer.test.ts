@@ -82,13 +82,16 @@ describe("writeScaffold: 実ディレクトリ書き出し＆生成物検証", (
     }
   });
 
-  test("全プロジェクト種別（vanilla・checkJs・MPL-2.0・UNLICENSED 含む）の生成物が ank-verify を違反ゼロで通過する", async () => {
-    const localVerifyCli = path.resolve(
+  test("全プロジェクト種別（vanilla・checkJs・MPL-2.0・UNLICENSED 含む）の生成物が ank-architecture + ank-verify を違反ゼロで通過する", async () => {
+    const localDevCli = path.resolve(
       import.meta.dir,
       "../../toolkit-dev/cli.ts",
     );
-    const verifyRunner = existsSync(localVerifyCli)
-      ? ["bun", "run", localVerifyCli, "verify"]
+    const archRunner = existsSync(localDevCli)
+      ? ["bun", "run", localDevCli, "architecture"]
+      : ["bunx", "ank-architecture"];
+    const verifyRunner = existsSync(localDevCli)
+      ? ["bun", "run", localDevCli, "verify"]
       : ["bunx", "ank-verify"];
 
     const matrix = [
@@ -133,6 +136,16 @@ describe("writeScaffold: 実ディレクトリ書き出し＆生成物検証", (
           isBunProject: opts.projectType !== "rust-crate",
           formatFiles: false,
         });
+        const archProc = Bun.spawnSync([...archRunner, "--dir", tempDir], {
+          cwd: path.resolve(import.meta.dir, ".."),
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        if (archProc.exitCode !== 0) {
+          throw new Error(
+            `${opts.name} architecture failed:\n${archProc.stderr.toString("utf8")}`,
+          );
+        }
         const proc = Bun.spawnSync([...verifyRunner, "--dir", tempDir], {
           cwd: path.resolve(import.meta.dir, ".."),
           stdout: "pipe",
