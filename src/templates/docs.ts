@@ -3,6 +3,7 @@ import { escapeHtml, sanitizeSingleLine } from "../escape.ts";
 import type { GeneratedFile, ScaffoldOptions } from "../types.ts";
 import { downloadSiteHost, hasDownloadSite } from "./downloadSite.ts";
 import { GPL3_LICENSE_TEXT } from "./licenseGpl3.ts";
+import { MPL2_LICENSE_TEXT } from "./licenseMpl2.ts";
 import { isPwaProject, staticDir } from "./pwa.ts";
 
 /** 非公開プロプライエタリ（`UNLICENSED`）リポジトリ向けライセンス文面 */
@@ -64,24 +65,28 @@ function buildVerificationGates(options: ScaffoldOptions): string[] {
   switch (options.projectType) {
     case "web":
       return [
-        "- 型・構文・フォーマットチェック: `bun run check`",
+        "- 整形・ARCHITECTURE.md 自動更新: `bun run fmt`",
+        "- 型・構文・リンター・規約・フォーマットチェック: `bun run check`",
         "- ユニットテスト（テストがある場合）: `bun test`",
         "- 本番ビルド確認: `bun run build`",
         "- UI 実測検証（UI 変更時）: `chrome-devtools` MCP で実描画・レイアウト崩れ（PC 1280px / モバイル 390px）・コンソールエラーゼロを確認",
       ];
     case "tauri":
       return [
-        "- フロントエンド: `bun run check`・`bun test`（テストがある場合）・`bun run build`",
-        "- バックエンド（`src-tauri/`）: `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test`",
+        "- 整形・ARCHITECTURE.md 自動更新: `bun run fmt`",
+        "- フロントエンド・Rust 統合チェック: `bun run check`・`bun test`（テストがある場合）・`bun run build`",
+        "- バックエンド単体テスト（`src-tauri/`）: `cargo test --manifest-path src-tauri/Cargo.toml`",
         "- UI 実測検証（UI 変更時）: 非 Tauri ブラウザモック環境で `chrome-devtools` MCP による実描画・レイアウト崩れ・コンソールエラーゼロを確認",
       ];
     case "bun-lib":
       return [
-        "- 型・フォーマットチェック: `bun run check`",
+        "- 整形・ARCHITECTURE.md 自動更新: `bun run fmt`",
+        "- 型・リンター・規約・フォーマットチェック: `bun run check`",
         "- ユニットテスト: `bun test`",
       ];
     case "rust-crate":
       return [
+        "- ARCHITECTURE.md 更新・規約確認: `bunx @ankred/toolkit-dev@latest fmt` / `bunx @ankred/toolkit-dev@latest check`",
         "- フォーマット確認: `cargo fmt --check`",
         "- Lint 検証: `cargo clippy --all-targets -- -D warnings`",
         "- テスト: `cargo test`",
@@ -253,6 +258,8 @@ bun run ./cli.${options.language}
     licenseBlock = `本プロジェクトは [GNU General Public License v3.0 (\`GPL-3.0-only\`)](./LICENSE) の下で公開されています。
 
 Copyleft 🄯 ANKRED All Rights Reversed.`;
+  } else if (options.license === "MPL-2.0") {
+    licenseBlock = `本プロジェクトは [Mozilla Public License 2.0 (\`MPL-2.0\`)](./LICENSE) の下で公開されています。`;
   } else {
     licenseBlock = `\`${safeLicenseInline}\``;
   }
@@ -367,6 +374,8 @@ export function generateDocFiles(options: ScaffoldOptions): GeneratedFile[] {
 
   if (options.license === "GPL-3.0-only") {
     files.push({ path: "LICENSE", content: GPL3_LICENSE_TEXT });
+  } else if (options.license === "MPL-2.0") {
+    files.push({ path: "LICENSE", content: MPL2_LICENSE_TEXT });
   } else if (options.license === "UNLICENSED") {
     files.push({ path: "LICENSE", content: PROPRIETARY_LICENSE_TEXT });
   }

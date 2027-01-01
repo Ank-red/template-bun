@@ -18,7 +18,7 @@ bunx github:Ank-red/template-bun my-project
 bun run ../template-bun/cli.ts my-project
 
 # 非対話モード（フラグ指定で即生成）
-bunx github:Ank-red/template-bun my-desktop-app --yes --type tauri --framework svelte-vite --ui beercss
+bunx github:Ank-red/template-bun my-desktop-app --yes --type tauri --framework svelte-vite --ui aquarim
 
 # 非公開プロプライエタリ（UNLICENSED）プロジェクトとして生成
 bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license UNLICENSED
@@ -33,7 +33,7 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 1. **プロジェクト種別**: `web` / `tauri` / `bun-lib` / `rust-crate`
 2. **言語**（Rust 単体以外）: `ts`（TypeScript・推奨） / `js`（JavaScript、JSDoc `checkJs` の ON/OFF 選択可）
 3. **フロントエンド構成**（`web` / `tauri` のみ）: `svelte-vite` / `vanilla`
-4. **UI ライブラリ**（`web` / `tauri` のみ）: `beercss`（BeerCSS + Material Dynamic Colors） / `none`（軽量独自 CSS）
+4. **UI ライブラリ**（`web` / `tauri` のみ）: `aquarim`（Material 3 HCT + 自律構造レイアウト `Tect` + ローカルフォント同梱） / `none`（軽量独自 CSS）
 5. **デプロイ・CI**（`web` のみ）: `cloudflare-pages`（`wrangler.toml` + 単一 `ci.yml` 内 `deploy` ジョブ） / `ci-only`（単一 `ci.yml`）
 6. **Tauri 設定**（`tauri` のみ）: `identifier` / Tauri Updater の ON/OFF（既定アイコン 6 種・非 Tauri ブラウザモック・単一 `ci.yml` を自動同梱）
 7. **メタ情報・初期処理**: 表示名、説明文、初期バージョン（既定 `1.0.0-pre.1`）、ライセンス（`GPL-3.0-only` / `UNLICENSED` 等）、`../ankred-handler-one/` 共通規約参照、`git init -b prime`、`bun install`
@@ -42,8 +42,8 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 
 - `AGENTS.md`（リポジトリ概要・固有制約・検証コマンド・共通規約参照）
 - `README.md`（末尾にスローガン `"Creative be FREE"`）・`README/img/overview.svg`
-- `@ankred/toolkit-dev` は SemVer 範囲（`^1.2.0`）を参照します。AI コンテキストの出力は `ankred-handler-one` から一元的に行うため、個別の `context` スクリプトや `toolkitDev.context` 設定は生成しません。
-- 書き出し後に `bun fmt` で整形するため、生成直後のプロジェクトはそのまま `bun run check` を通過します。
+- `@ankred/toolkit-dev` は SemVer 範囲（`^1.6.0`）を参照します。AI コンテキストの出力は `ankred-handler-one` から一元的に行うため、個別の `context` スクリプトや `toolkitDev.context` 設定は生成しません。
+- 依存導入後に `bun run fmt`（`ank-fmt`）でコード整形と `README/ARCHITECTURE.md` の自動生成を行うため、生成直後のプロジェクトはそのまま `bun run check` を通過します。
 - Svelte + Vite 構成では、ルート直下の `index.html` から `document.body` 直下へアプリをマウントします（ラッパー要素なし）。
 
 ### Web アプリ（`web`）
@@ -65,7 +65,7 @@ bunx github:Ank-red/template-bun my-private-tool --yes --type bun-lib --license 
 | `--type <web\|tauri\|bun-lib\|rust-crate>` | プロジェクト種別                                                     |
 | `--lang <ts\|js>`                          | 使用言語                                                             |
 | `--framework <svelte-vite\|vanilla>`       | フロントエンド構成                                                   |
-| `--ui <beercss\|none>`                     | UI ライブラリ                                                        |
+| `--ui <aquarim\|none>`                     | UI ライブラリ                                                        |
 | `--deploy <cloudflare-pages\|ci-only>`     | Web デプロイ構成                                                     |
 | `--identifier <ID>`                        | Tauri identifier（既定: `city.machibayashi.<name>`）                 |
 | `--updater` / `--no-updater`               | Tauri Updater の有効 / 無効（公開鍵未設定時は自動で安全無効化）      |

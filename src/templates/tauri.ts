@@ -72,7 +72,7 @@ function buildTauriCargoToml(
     : "";
   const licenseSection = isUnlicensed
     ? `publish = false\nlicense-file = "../LICENSE"`
-    : `license = "${escapeTomlString(options.license)}"`;
+    : `publish = false\nlicense = "${escapeTomlString(options.license)}"`;
 
   return `[package]
 name = "${escapeTomlString(options.name)}"
@@ -228,11 +228,14 @@ fn main() {
     },
     {
       path: "src-tauri/src/lib.rs",
-      content: `mod commands;
+      content: `//! Tauri アプリケーションライブラリエントリ
+
+mod commands;
 mod error;
 mod models;
 mod services;
 
+/// Tauri アプリケーションを起動する
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()

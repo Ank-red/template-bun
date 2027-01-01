@@ -81,4 +81,85 @@ describe("writeScaffold: 実ディレクトリ書き出し＆生成物検証", (
       }
     }
   });
+
+  test("全プロジェクト種別（vanilla・checkJs・MPL-2.0・UNLICENSED 含む）の生成物が ank-architecture + ank-verify を違反ゼロで通過する", async () => {
+    const localDevCli = path.resolve(
+      import.meta.dir,
+      "../../toolkit-dev/cli.ts",
+    );
+    const archRunner = existsSync(localDevCli)
+      ? ["bun", "run", localDevCli, "architecture"]
+      : ["bunx", "ank-architecture"];
+    const verifyRunner = existsSync(localDevCli)
+      ? ["bun", "run", localDevCli, "verify"]
+      : ["bunx", "ank-verify"];
+
+    const matrix = [
+      buildDefaultOptions("vfy-web-svelte", {
+        projectType: "web",
+        framework: "svelte-vite",
+      }),
+      buildDefaultOptions("vfy-web-vanilla", {
+        projectType: "web",
+        framework: "vanilla",
+        ui: "none",
+      }),
+      buildDefaultOptions("vfy-tauri", {
+        projectType: "tauri",
+        framework: "svelte-vite",
+      }),
+      buildDefaultOptions("vfy-bun-mpl", {
+        projectType: "bun-lib",
+        license: "MPL-2.0",
+      }),
+      buildDefaultOptions("vfy-bun-js", {
+        projectType: "bun-lib",
+        language: "js",
+        jsCheckJs: true,
+      }),
+      buildDefaultOptions("vfy-rust-pub", {
+        projectType: "rust-crate",
+        license: "MPL-2.0",
+      }),
+      buildDefaultOptions("vfy-rust-priv", {
+        projectType: "rust-crate",
+        license: "UNLICENSED",
+      }),
+    ];
+
+    for (const opts of matrix) {
+      const tempDir = await mkdtemp(
+        path.join(tmpdir(), `ank-template-vfy-${opts.name}-`),
+      );
+      try {
+        await writeScaffold(tempDir, generateScaffoldFiles(opts), {
+          isBunProject: opts.projectType !== "rust-crate",
+          formatFiles: false,
+        });
+        const archProc = Bun.spawnSync([...archRunner, "--dir", tempDir], {
+          cwd: path.resolve(import.meta.dir, ".."),
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        if (archProc.exitCode !== 0) {
+          throw new Error(
+            `${opts.name} architecture failed:\n${archProc.stderr.toString("utf8")}`,
+          );
+        }
+        const proc = Bun.spawnSync([...verifyRunner, "--dir", tempDir], {
+          cwd: path.resolve(import.meta.dir, ".."),
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        if (proc.exitCode !== 0) {
+          throw new Error(
+            `${opts.name} verify failed:\n${proc.stderr.toString("utf8")}`,
+          );
+        }
+        expect(proc.exitCode).toBe(0);
+      } finally {
+        await rm(tempDir, { recursive: true, force: true });
+      }
+    }
+  });
 });

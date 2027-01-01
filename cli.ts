@@ -24,10 +24,11 @@ function printHelp(): void {
       "  --type <web|tauri|bun-lib|rust-crate>     プロジェクト種別",
       "  --lang <ts|js>                            言語（rust-crate 以外）",
       "  --framework <svelte-vite|vanilla>         フロントエンド構成",
-      "  --ui <beercss|none>                       UI ライブラリ",
+      "  --ui <aquarim|none>                       UI ライブラリ",
       "  --deploy <cloudflare-pages|ci-only>       Web デプロイ構成",
       "  --identifier <ID>                         Tauri identifier",
       "  --updater / --no-updater                  Tauri Updater の有効/無効",
+      "  --updater-pubkey <PUBKEY>                 Tauri Updater 署名検証用公開鍵",
       "  --check-js / --no-check-js                JS 選択時の checkJs 有効/無効",
       "  --title <TITLE>                           アプリ表示名",
       "  --description <DESC>                      プロジェクト説明",
@@ -82,6 +83,7 @@ async function main(): Promise<void> {
   } else {
     if (!options.installDeps) {
       console.log("  bun install");
+      console.log("  bun run fmt");
     }
     if (options.projectType === "tauri") {
       console.log("  bun tauri dev");

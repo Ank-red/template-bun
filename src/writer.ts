@@ -249,6 +249,37 @@ async function writeSingleScaffoldFile(context: {
   }
 }
 
+function runPostWriteSetup(
+  realTarget: string,
+  options: WriteScaffoldOptions,
+): void {
+  const willRunFullFmt = Boolean(
+    options.installDeps && options.isBunProject && options.formatFiles,
+  );
+  if (options.formatFiles && !willRunFullFmt) {
+    console.log(
+      "[template-bun] bun fmt --no-script で生成ファイルを整形しています...",
+    );
+    runSubprocess(["bun", "fmt", "--no-script"], realTarget);
+  }
+
+  if (options.initGit) {
+    console.log("[template-bun] git init -b prime を実行しています...");
+    runSubprocess(["git", "init", "-b", "prime"], realTarget);
+  }
+
+  if (options.installDeps && options.isBunProject) {
+    console.log("[template-bun] bun install を実行しています...");
+    runSubprocess(["bun", "install"], realTarget);
+    if (options.formatFiles) {
+      console.log(
+        "[template-bun] bun run fmt でコード整形と ARCHITECTURE.md 生成を実行しています...",
+      );
+      runSubprocess(["bun", "run", "fmt"], realTarget);
+    }
+  }
+}
+
 /** 生成済みファイル配列を出力先ディレクトリへ書き出し、必要な初期セットアップを実行する */
 export async function writeScaffold(
   targetDir: string,
@@ -316,22 +347,7 @@ export async function writeScaffold(
     });
   }
 
-  if (options.formatFiles) {
-    console.log(
-      "[template-bun] bun fmt --no-script で生成ファイルを整形しています...",
-    );
-    runSubprocess(["bun", "fmt", "--no-script"], realTarget);
-  }
-
-  if (options.initGit) {
-    console.log("[template-bun] git init -b prime を実行しています...");
-    runSubprocess(["git", "init", "-b", "prime"], realTarget);
-  }
-
-  if (options.installDeps && options.isBunProject) {
-    console.log("[template-bun] bun install を実行しています...");
-    runSubprocess(["bun", "install"], realTarget);
-  }
+  runPostWriteSetup(realTarget, options);
 
   return {
     targetDir: absTarget,

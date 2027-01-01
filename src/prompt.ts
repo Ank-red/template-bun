@@ -38,7 +38,7 @@ const VALID_FRAMEWORKS: readonly FrontendFramework[] = [
   "svelte-vite",
   "vanilla",
 ];
-const VALID_UIS: readonly UiLibrary[] = ["beercss", "none"];
+const VALID_UIS: readonly UiLibrary[] = ["aquarim", "none"];
 const VALID_DEPLOYS: readonly WebDeployTarget[] = [
   "cloudflare-pages",
   "ci-only",
@@ -51,6 +51,7 @@ const VALUE_OPTIONS = new Set([
   "--ui",
   "--deploy",
   "--identifier",
+  "--updater-pubkey",
   "--title",
   "--description",
   "--version",
@@ -60,7 +61,7 @@ const VALUE_OPTIONS = new Set([
 
 const KNOWN_LICENSES = new Set([
   "GPL-3.0-only",
-  "MPL-2.0 OR GPL-3.0-only",
+  "MPL-2.0",
   "MIT",
   "Apache-2.0",
   "BSD-3-Clause",
@@ -74,6 +75,20 @@ const MAX_LICENSE_LENGTH = 64;
 const GITHUB_OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 const TAURI_IDENTIFIER_PATTERN =
   /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)+$/;
+const UPDATER_PUBKEY_PATTERN = /^[A-Za-z0-9+/=_-]+$/;
+
+function validateUpdaterPubkey(raw: string): string {
+  if (hasControlChars(raw)) {
+    throw new Error(`tauriUpdaterPubkey に制御文字は使用できません: "${raw}"`);
+  }
+  const value = raw.trim();
+  if (value.length === 0 || !UPDATER_PUBKEY_PATTERN.test(value)) {
+    throw new Error(
+      `有効な Base64 形式で tauriUpdaterPubkey を指定してください: "${raw}"`,
+    );
+  }
+  return value;
+}
 
 function validateProjectName(raw: string): string {
   if (hasControlChars(raw)) {
@@ -253,6 +268,12 @@ function applyValueCliOption(
     case "--identifier":
       overrides.tauriIdentifier = validateTauriIdentifier(value);
       return;
+    case "--updater-pubkey":
+      overrides.tauriUpdaterPubkey = validateUpdaterPubkey(value);
+      if (overrides.tauriUpdater === undefined) {
+        overrides.tauriUpdater = true;
+      }
+      return;
     case "--title":
       overrides.appTitle = validateSingleLineText(value, "appTitle");
       return;
@@ -325,12 +346,18 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   return { targetDir, ...state };
 }
 
-/** プロジェクト名と任意の上書き値から既定の `ScaffoldOptions` を構築する */
-export function buildDefaultOptions(
-  rawName: string,
-  overrides: Partial<ScaffoldOptions> = {},
-): ScaffoldOptions {
-  const name = validateProjectName(overrides.name ?? rawName);
+function resolveDefaultMetadata(
+  name: string,
+  overrides: Partial<ScaffoldOptions>,
+): {
+  appTitle: string;
+  description: string;
+  version: string;
+  license: string;
+  githubOwner: string;
+  tauriIdentifier: string;
+  tauriUpdaterPubkey?: string;
+} {
   const appTitle =
     overrides.appTitle !== undefined
       ? validateSingleLineText(overrides.appTitle, "appTitle")
@@ -356,20 +383,38 @@ export function buildDefaultOptions(
     overrides.tauriIdentifier !== undefined
       ? validateTauriIdentifier(overrides.tauriIdentifier)
       : validateTauriIdentifier(`city.machibayashi.${defaultTauriSegment}`);
+  const tauriUpdaterPubkey =
+    overrides.tauriUpdaterPubkey !== undefined
+      ? validateUpdaterPubkey(overrides.tauriUpdaterPubkey)
+      : undefined;
 
   return {
-    name,
     appTitle,
     description,
     version,
     license,
     githubOwner,
+    tauriIdentifier,
+    ...(tauriUpdaterPubkey !== undefined ? { tauriUpdaterPubkey } : {}),
+  };
+}
+
+/** プロジェクト名と任意の上書き値から既定の `ScaffoldOptions` を構築する */
+export function buildDefaultOptions(
+  rawName: string,
+  overrides: Partial<ScaffoldOptions> = {},
+): ScaffoldOptions {
+  const name = validateProjectName(overrides.name ?? rawName);
+  const meta = resolveDefaultMetadata(name, overrides);
+
+  return {
+    name,
+    ...meta,
     projectType: overrides.projectType ?? "web",
     language: overrides.language ?? "ts",
     framework: overrides.framework ?? "svelte-vite",
-    ui: overrides.ui ?? "beercss",
+    ui: overrides.ui ?? "aquarim",
     webDeploy: overrides.webDeploy ?? "cloudflare-pages",
-    tauriIdentifier,
     tauriUpdater: overrides.tauriUpdater ?? false,
     jsCheckJs: overrides.jsCheckJs ?? true,
     useCommonDocs: overrides.useCommonDocs ?? true,
@@ -384,6 +429,10 @@ interface PromptHelpers {
     defaultValue: string,
     validate: (value: string) => string,
   ) => Promise<string>;
+  askOptionalValidatedText: (
+    label: string,
+    validate: (value: string) => string,
+  ) => Promise<string | undefined>;
   askBool: (label: string, defaultValue: boolean) => Promise<boolean>;
   askChoice: <T extends string>(
     label: string,
@@ -411,6 +460,23 @@ function createPromptHelpers(
       }
     }
   };
+
+  const askOptionalValidatedText: PromptHelpers["askOptionalValidatedText"] =
+    async (label, validate) => {
+      while (true) {
+        const raw = await rl.question(`${label}: `);
+        if (raw.trim() === "" && !hasControlChars(raw)) {
+          return undefined;
+        }
+        try {
+          return validate(raw);
+        } catch (err) {
+          console.log(
+            `  ⚠️ ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
+    };
 
   const askBool: PromptHelpers["askBool"] = async (label, defaultValue) => {
     const hint = defaultValue ? "Y/n" : "y/N";
@@ -451,7 +517,12 @@ function createPromptHelpers(
     }
   };
 
-  return { askValidatedText, askBool, askChoice };
+  return {
+    askValidatedText,
+    askOptionalValidatedText,
+    askBool,
+    askChoice,
+  };
 }
 
 function validateTargetDirInput(rawDir: string): string {
@@ -481,6 +552,7 @@ async function promptStackOptions(
   webDeploy: WebDeployTarget;
   tauriIdentifier: string;
   tauriUpdater: boolean;
+  tauriUpdaterPubkey?: string;
 }> {
   const projectType =
     initial.overrides.projectType ??
@@ -521,6 +593,7 @@ async function promptStackOptions(
   let webDeploy: WebDeployTarget = defaults.webDeploy;
   let tauriIdentifier = defaults.tauriIdentifier;
   let tauriUpdater = defaults.tauriUpdater;
+  let tauriUpdaterPubkey = defaults.tauriUpdaterPubkey;
 
   if (projectType === "web" || projectType === "tauri") {
     framework =
@@ -538,7 +611,10 @@ async function promptStackOptions(
       (await helpers.askChoice<UiLibrary>(
         "4. UI ライブラリを選択してください:",
         [
-          { value: "beercss", desc: "BeerCSS + Material Dynamic Colors" },
+          {
+            value: "aquarim",
+            desc: "aquarim (Material 3 HCT + Tect 自律構造レイアウト)",
+          },
           { value: "none", desc: "なし（独自 CSS のみ）" },
         ],
         defaults.ui,
@@ -573,6 +649,12 @@ async function promptStackOptions(
         defaults.tauriUpdater,
       );
     }
+    if (tauriUpdater && initial.overrides.tauriUpdaterPubkey === undefined) {
+      tauriUpdaterPubkey = await helpers.askOptionalValidatedText(
+        "Tauri Updater 公開鍵 (minisign Base64、未設定時は空 Enter)",
+        validateUpdaterPubkey,
+      );
+    }
   }
   return {
     projectType,
@@ -583,7 +665,14 @@ async function promptStackOptions(
     webDeploy,
     tauriIdentifier,
     tauriUpdater,
+    ...(tauriUpdaterPubkey !== undefined ? { tauriUpdaterPubkey } : {}),
   };
+}
+
+function formatUpdaterSummaryStatus(options: ScaffoldOptions): string {
+  if (!options.tauriUpdater) return "OFF";
+  if (options.tauriUpdaterPubkey) return "ON";
+  return "OFF (公開鍵未指定)";
 }
 
 function printScaffoldSummary(
@@ -605,7 +694,7 @@ function printScaffoldSummary(
   }
   if (options.projectType === "tauri") {
     console.log(
-      `  Tauri       : ${options.tauriIdentifier} (Updater: ${options.tauriUpdater ? "ON" : "OFF"})`,
+      `  Tauri       : ${options.tauriIdentifier} (Updater: ${formatUpdaterSummaryStatus(options)})`,
     );
   }
   console.log(`  バージョン  : v${options.version} (${options.license})`);

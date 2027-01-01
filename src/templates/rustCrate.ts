@@ -18,16 +18,18 @@ function buildRustCrateCiYml(isUnlicensed: boolean): string {
     ? `      - name: Verify private guard, tag & GitHub Release
         env:
           GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
         run: >-
-          bunx @ankred/toolkit-dev@latest ci-release --require-private
-          --prerelease "\${{ inputs.prerelease || 'auto' }}"`
+          bunx @ankred/toolkit-dev ci-release --require-private
+          --prerelease "$INPUT_PRERELEASE"`
     : `      - name: Tag, GitHub Release & crates.io publish check
         id: prepare
         env:
           GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
         run: >-
-          bunx @ankred/toolkit-dev@latest ci-release --crates
-          --prerelease "\${{ inputs.prerelease || 'auto' }}"
+          bunx @ankred/toolkit-dev ci-release --crates
+          --prerelease "$INPUT_PRERELEASE"
 
       - name: Authenticate with crates.io (OIDC Trusted Publishing)
         id: auth
@@ -38,7 +40,7 @@ function buildRustCrateCiYml(isUnlicensed: boolean): string {
         if: steps.prepare.outputs.should_publish_crates == 'true'
         env:
           CARGO_REGISTRY_TOKEN: \${{ steps.auth.outputs.token }}
-        run: bunx @ankred/toolkit-dev@latest ci-release --publish-crates-only`;
+        run: bunx @ankred/toolkit-dev ci-release --publish-crates-only`;
 
   return `name: CI & リリース
 
@@ -158,7 +160,7 @@ description = "${escapeTomlString(options.description)}"
 thiserror = "2"
 
 [lints.rust]
-unsafe_code = "deny"
+${isUnlicensed ? "" : 'missing_docs = "warn"\n'}unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 
 [lints.clippy]

@@ -12,6 +12,7 @@ import {
 import { generateScaffoldFiles } from "../src/generator.ts";
 import { buildDefaultOptions } from "../src/prompt.ts";
 import { PROPRIETARY_LICENSE_TEXT } from "../src/templates/docs.ts";
+import { MPL2_LICENSE_TEXT } from "../src/templates/licenseMpl2.ts";
 import { DEFAULT_TAURI_CSP } from "../src/templates/tauri.ts";
 import { DEFAULT_VERSIONS } from "../src/types.ts";
 import type { GeneratedFile } from "../src/types.ts";
@@ -110,12 +111,12 @@ describe("escape helpers", () => {
 });
 
 describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", () => {
-  test("web + svelte-vite + ts + beercss + cloudflare-pages（PR ci.yml + bun --bun + README 内蔵）", () => {
+  test("web + svelte-vite + ts + aquarim + cloudflare-pages（PR ci.yml + bun --bun + README 内蔵）", () => {
     const opts = buildDefaultOptions("demo-web", {
       projectType: "web",
       language: "ts",
       framework: "svelte-vite",
-      ui: "beercss",
+      ui: "aquarim",
       webDeploy: "cloudflare-pages",
     });
     const files = generateScaffoldFiles(opts);
@@ -150,8 +151,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       x: "https://x.com/_ankred",
       misskey: "https://misskey.io/@Ankred",
     });
-    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.5.1");
-    expect(pkg.devDependencies["knip"]).toBe("^6.58.0");
+    expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.1");
+    expect(pkg.devDependencies["knip"]).toBe("^6.59.0");
     expect(pkg.devDependencies["@typescript/native"]).toBeUndefined();
     expect(pkg.scripts["dev"]).toBe("bun --bun vite");
     expect(pkg.scripts["build"]).toBe("bun --bun vite build");
@@ -167,7 +168,16 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(pkg.scripts["release:major"]).toBeUndefined();
     expect(pkg.scripts["release:r"]).toBeUndefined();
     expect(pkg.scripts["tauri"]).toBeUndefined();
-    expect(pkg.dependencies["beercss"]).toBeDefined();
+    expect(pkg.dependencies["aquarim"]).toBe(DEFAULT_VERSIONS.aquarim);
+    expect(pkg.dependencies["@fontsource-variable/noto-sans-jp"]).toBe(
+      DEFAULT_VERSIONS.fontsourceNotoSansJp,
+    );
+    expect(pkg.dependencies["@fontsource/monaspace-neon"]).toBe(
+      DEFAULT_VERSIONS.fontsourceMonaspaceNeon,
+    );
+    expect(pkg.dependencies["beercss"]).toBeUndefined();
+    expect(pkg.dependencies["@ankred/toolkit-ui"]).toBeUndefined();
+    expect(pkg.dependencies["material-dynamic-colors"]).toBeUndefined();
 
     expect(paths).toContain(".gitattributes");
     expect(paths).toContain("bunfig.toml");
@@ -194,16 +204,26 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(appDts).toContain(
       '/// <reference types="@ankred/toolkit-dev/env" />',
     );
-    expect(appDts).toContain('import type {} from "beercss";');
+    expect(appDts).not.toContain("beercss");
     expect(appDts).not.toContain("const __APP_CHANGELOG__:");
 
     const viteConfig = getFile(files, "vite.config.ts");
     expect(viteConfig).toContain('transformer: "lightningcss"');
+    expect(viteConfig).toContain("aquarimVitePlugin()");
+    expect(viteConfig).not.toContain("beerCssFontSanitizerPlugin");
+    expect(viteConfig).toContain("readmeAssetsPlugin()");
     expect(viteConfig).toContain("includeChangelog: true");
     expect(viteConfig).toContain("includeReadme: true");
 
+    const mainTs = getFile(files, "src/main.ts");
+    expect(mainTs).toContain('import "@fontsource-variable/noto-sans-jp";');
+    expect(mainTs).toContain('import "@fontsource/monaspace-neon";');
+    expect(mainTs).toContain('import "aquarim/styles.css";');
+
     const appSvelte = getFile(files, "src/App.svelte");
-    expect(appSvelte).toContain('class="responsive"');
+    expect(appSvelte).toContain('from "aquarim/svelte"');
+    expect(appSvelte).toContain("<TectShell>");
+    expect(appSvelte).toContain("<BarTitle");
     expect(appSvelte).toContain("__APP_README_HTML__");
     expect(appSvelte).toContain("使い方ガイド");
 
@@ -287,12 +307,12 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     );
   });
 
-  test("web + svelte-vite + BeerCSS はルート直下 index.html からラッパーなしで body 直下へマウントする", () => {
+  test("web + svelte-vite + aquarim はルート直下 index.html からラッパーなしで body 直下へマウントする", () => {
     const files = generateScaffoldFiles(
       buildDefaultOptions("demo-body-mount", {
         projectType: "web",
         framework: "svelte-vite",
-        ui: "beercss",
+        ui: "aquarim",
       }),
     );
     const indexHtml = getFile(files, "index.html");
@@ -304,8 +324,8 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(mainTs).toContain("mount(App, { target: document.body });");
     expect(mainTs).not.toContain("getElementById");
     const app = getFile(files, "src/App.svelte");
-    expect(app).toContain(`<main class="responsive">`);
-    expect(app).not.toMatch(/small-space|medium-space|large-space/);
+    expect(app).toContain("<TectShell>");
+    expect(app).toContain('<TectPane as="main">');
   });
 
   test("web + vanilla + ts/js(checkJs) は resolveJsonModule: true・innerHTML 廃止・型宣言を満たす", () => {
@@ -326,10 +346,12 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     const mainTs = getFile(tsFiles, "src/main.ts");
     expect(mainTs).not.toContain("innerHTML");
     expect(mainTs).toContain("document.createElement");
+    expect(mainTs).toContain("document.body.append(root)");
+    expect(mainTs).toContain('root.className = "app-shell"');
     expect(mainTs).toContain("textContent");
     expect(mainTs).toContain("使い方ガイド");
+    expect(getFile(tsFiles, "index.html")).not.toContain('id="app"');
     expect(getFile(tsFiles, "index.html")).not.toContain('class="responsive"');
-    expect(getFile(tsFiles, "index.html")).toContain('class="app-shell"');
 
     const jsCheckFiles = generateScaffoldFiles(
       buildDefaultOptions("demo-vanilla-js-check", {
@@ -410,7 +432,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
       projectType: "tauri",
       language: "ts",
       framework: "svelte-vite",
-      ui: "beercss",
+      ui: "aquarim",
       tauriUpdater: true,
     });
     const files = generateScaffoldFiles(opts);
@@ -421,10 +443,17 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(paths).not.toContain(".github/workflows/release.yml");
     expect(paths).not.toContain(".github/workflows/deploy-site.yml");
     expect(paths).toContain("src/core/tauriCompat.ts");
-    expect(getFile(files, "src/core/tauriCompat.ts")).toContain(
-      "__TAURI_INTERNALS__",
+    expect(getFile(files, "src/core/tauriCompat.ts")).toContain('"aquarim"');
+    expect(getFile(files, "src/core/tauriCompat.ts")).not.toContain(
+      "@ankred/toolkit-ui",
     );
     expect(getFile(files, "src/App.svelte")).toContain("fetchAppStatus");
+    expect(getFile(files, "src/App.svelte")).toContain(
+      "createTauriWindowAdapter",
+    );
+    expect(getFile(files, "vite.config.ts")).toContain(
+      "aquarimVitePlugin({ injectZeroFouc: false })",
+    );
 
     // pubkey 未設定時は Updater 依存と plugins.updater を出力しない
     const pkg = JSON.parse(getFile(files, "package.json")) as {
@@ -446,6 +475,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
 
     const cargoToml = getFile(files, "src-tauri/Cargo.toml");
     expect(cargoToml).not.toContain("tauri-plugin-updater");
+    expect(cargoToml).toContain("publish = false");
     expect(cargoToml).toContain('unsafe_op_in_unsafe_fn = "deny"');
     expect(cargoToml).toContain('undocumented_unsafe_blocks = "warn"');
 
@@ -574,14 +604,12 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
   });
 
   test("tauri + updater ON かつ pubkey 指定時は Updater プラグインと設定を完全出力する", () => {
-    const opts = {
-      ...buildDefaultOptions("demo-with-upd", {
-        projectType: "tauri",
-        framework: "svelte-vite",
-        tauriUpdater: true,
-      }),
+    const opts = buildDefaultOptions("demo-with-upd", {
+      projectType: "tauri",
+      framework: "svelte-vite",
+      tauriUpdater: true,
       tauriUpdaterPubkey: "dW50cnVzdGVkIGNvbW1lbnQ6IHB1YmtleQ==",
-    };
+    });
     const files = generateScaffoldFiles(opts);
     assertAllStructuredFilesValid(files);
 
@@ -675,11 +703,16 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(jsFiles.map((f) => f.path)).toContain("tsconfig.json");
     expect(jsFiles.map((f) => f.path)).not.toContain("jsconfig.json");
     const jsTsConfig = JSON.parse(getFile(jsFiles, "tsconfig.json")) as {
-      compilerOptions: { allowJs: boolean; checkJs: boolean; noEmit: boolean };
+      compilerOptions: Record<string, unknown>;
     };
-    expect(jsTsConfig.compilerOptions.allowJs).toBe(true);
-    expect(jsTsConfig.compilerOptions.checkJs).toBe(true);
-    expect(jsTsConfig.compilerOptions.noEmit).toBe(true);
+    expect(jsTsConfig.compilerOptions["allowJs"]).toBe(true);
+    expect(jsTsConfig.compilerOptions["checkJs"]).toBe(true);
+    expect(jsTsConfig.compilerOptions["noEmit"]).toBe(true);
+    expect(jsTsConfig.compilerOptions["noUncheckedIndexedAccess"]).toBe(true);
+    expect(
+      jsTsConfig.compilerOptions["noPropertyAccessFromIndexSignature"],
+    ).toBe(true);
+    expect(jsTsConfig.compilerOptions["verbatimModuleSyntax"]).toBe(true);
     expect(jsFiles.map((f) => f.path)).toContain("tests/hello.test.js");
   });
 
@@ -708,8 +741,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     expect(getFile(files, "src/lib.rs")).toContain(
       'format_greeting("crate_gen")',
     );
+    expect(getFile(files, "Cargo.toml")).toContain('missing_docs = "warn"');
 
     const rustCiYml = getFile(files, ".github/workflows/ci.yml");
+    expect(rustCiYml).not.toContain("@ankred/toolkit-dev@latest");
     expect(rustCiYml).toContain("ci-release --crates");
     expect(rustCiYml).toContain("rust-lang/crates-io-auth-action@v1");
     expect(rustCiYml).toContain("ci-release --publish-crates-only");
@@ -938,7 +973,27 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     }
   });
 
-  test("GPL-3.0-only / UNLICENSED 以外のライセンス指定時は LICENSE を生成せず SPDX 表記のみ出力する", () => {
+  test("MPL-2.0 指定時は全種別で Mozilla Public License 2.0 LICENSE とリンク表記を生成する", () => {
+    for (const projectType of [
+      "web",
+      "tauri",
+      "bun-lib",
+      "rust-crate",
+    ] as const) {
+      const files = generateScaffoldFiles(
+        buildDefaultOptions(`mpl-${projectType}`, {
+          projectType,
+          license: "MPL-2.0",
+        }),
+      );
+      expect(getFile(files, "LICENSE")).toBe(MPL2_LICENSE_TEXT);
+      expect(getFile(files, "README.md")).toContain(
+        "本プロジェクトは [Mozilla Public License 2.0 (`MPL-2.0`)](./LICENSE) の下で公開されています。",
+      );
+    }
+  });
+
+  test("GPL-3.0-only / MPL-2.0 / UNLICENSED 以外のライセンス指定時は LICENSE を生成せず SPDX 表記のみ出力する", () => {
     const files = generateScaffoldFiles(
       buildDefaultOptions("demo-mit", {
         projectType: "bun-lib",
@@ -960,10 +1015,10 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
     };
     expect(selfPkg.bin["ank-create"]).toBe("cli.ts");
     expect(selfPkg.bin["create-ankred"]).toBe("cli.ts");
-    expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toMatch(/^\^1\./);
+    expect(selfPkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.1");
     expect(selfPkg.scripts["release"]).toBe("ank-release");
-    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.5.1");
-    expect(DEFAULT_VERSIONS.toolkitUi).toBe("^1.3.1");
+    expect(DEFAULT_VERSIONS.toolkitDev).toBe("^1.6.1");
+    expect(DEFAULT_VERSIONS.aquarim).toBe("^1.0.1");
     expect(DEFAULT_VERSIONS.toolkitVr).toBe("2.2.1");
 
     const selfGitignore = await Bun.file(
@@ -1096,7 +1151,7 @@ describe("generateScaffoldFiles: 全プロジェクト種別マトリクス", ()
         expect(pkg.scripts["release:minor"]).toBeUndefined();
         expect(pkg.scripts["release:major"]).toBeUndefined();
         expect(pkg.scripts["release:r"]).toBeUndefined();
-        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.5.1");
+        expect(pkg.devDependencies["@ankred/toolkit-dev"]).toBe("^1.6.1");
       }
       if (projectType === "web" || projectType === "tauri") {
         expect(agentsMd).toContain("chrome-devtools");

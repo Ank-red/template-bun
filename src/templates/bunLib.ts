@@ -50,16 +50,25 @@ function buildBunLibTsconfig(
           compilerOptions: {
             allowJs: true,
             checkJs: true,
+            erasableSyntaxOnly: true,
             forceConsistentCasingInFileNames: true,
             lib: ["ESNext"],
             module: "Preserve",
             moduleDetection: "force",
             moduleResolution: "bundler",
             noEmit: true,
+            noFallthroughCasesInSwitch: true,
+            noImplicitOverride: true,
+            noPropertyAccessFromIndexSignature: true,
+            noUncheckedIndexedAccess: true,
+            noUncheckedSideEffectImports: true,
+            noUnusedLocals: true,
+            noUnusedParameters: true,
             skipLibCheck: true,
             strict: true,
             target: "ESNext",
             types: ["bun"],
+            verbatimModuleSyntax: true,
           },
           exclude: [".worktrees", "dist", "node_modules"],
         },
@@ -174,9 +183,10 @@ ${setupNodeStep}      - name: Install dependencies
       - name: ${releaseStepName}
         env:
           GH_TOKEN: \${{ github.token }}
+          INPUT_PRERELEASE: \${{ inputs.prerelease || 'auto' }}
         run: >-
           bunx @ankred/toolkit-dev ci-release ${releaseFlags}
-          --prerelease "\${{ inputs.prerelease || 'auto' }}"
+          --prerelease "$INPUT_PRERELEASE"
 `;
 }
 

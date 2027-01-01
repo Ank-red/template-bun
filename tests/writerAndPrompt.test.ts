@@ -189,6 +189,21 @@ describe("parseCliArgs: 単一ハイフン未知オプション拒否と引数�
     expect(() =>
       parseCliArgs(["app", "--description", "Bad\0Description"]),
     ).toThrow();
+    expect(() =>
+      parseCliArgs(["app", "--updater-pubkey", "bad key with space"]),
+    ).toThrow();
+
+    const withPubkey = parseCliArgs([
+      "app",
+      "--type",
+      "tauri",
+      "--updater-pubkey",
+      "dW50cnVzdGVkIGNvbW1lbnQ6IHB1YmtleQ==",
+    ]);
+    expect(withPubkey.overrides.tauriUpdater).toBe(true);
+    expect(withPubkey.overrides.tauriUpdaterPubkey).toBe(
+      "dW50cnVzdGVkIGNvbW1lbnQ6IHB1YmtleQ==",
+    );
   });
 });
 
@@ -330,7 +345,7 @@ describe("buildDefaultOptions: プロジェクト名・メタデータバリデ�
 
     for (const okLicense of [
       "GPL-3.0-only",
-      "MPL-2.0 OR GPL-3.0-only",
+      "MPL-2.0",
       "MIT",
       "Apache-2.0",
       "BSD-3-Clause",

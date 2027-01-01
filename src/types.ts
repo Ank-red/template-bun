@@ -8,7 +8,7 @@ export type ScriptLanguage = "ts" | "js";
 export type FrontendFramework = "svelte-vite" | "vanilla";
 
 /** UI フレームワーク（Web / Tauri 時） */
-export type UiLibrary = "beercss" | "none";
+export type UiLibrary = "aquarim" | "none";
 
 /** Web アプリのデプロイ・CI 構成 */
 export type WebDeployTarget = "cloudflare-pages" | "ci-only";
@@ -64,23 +64,23 @@ export interface GeneratedFile {
 /** テンプレートが参照する主要パッケージ・ツールチェーンの既定バージョン定数 */
 export const DEFAULT_VERSIONS = {
   rustVersion: "1.90",
-  toolkitDev: "^1.5.1",
-  toolkitUi: "^1.3.1",
+  toolkitDev: "^1.6.1",
+  aquarim: "^1.0.1",
   toolkitVr: "2.2.1",
+  fontsourceNotoSansJp: "^6.0.2",
+  fontsourceMonaspaceNeon: "^6.0.2",
   bunTypes: "^1.5.0",
-  nodeTypes: "^26.6.11",
-  knip: "^6.58.0",
-  svelte: "^5.63.0",
+  nodeTypes: "^26.6.12",
+  knip: "^6.59.0",
+  svelte: "^5.64.0",
   vitePluginSvelte: "^7.4.0",
   tsconfigSvelte: "^5.0.9",
   svelteCheck: "^4.8.2",
   vite: "^8.4.6",
   typescript: "^6.0.3",
-  beercss: "^5.0.4",
-  materialDynamicColors: "^1.2.0",
-  wrangler: "^4.171.0",
+  wrangler: "^4.177.0",
   tauriApi: "^2.13.0",
-  tauriCli: "^2.13.0",
+  tauriCli: "^2.13.1",
   tauriPluginOpener: "^2.7.3",
   tauriPluginProcess: "^2.4.0",
   tauriPluginUpdater: "^2.14.1",
